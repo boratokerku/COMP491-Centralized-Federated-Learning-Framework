@@ -53,7 +53,8 @@ class Faults:
 
 
 class FaultyTransport(Transport):
-    """Delegates to `inner` unless a fault is set for the calling client."""
+    """Delegates to `inner` unless a fault is set for the calling client. `inner` can be
+    replaced, e.g. by a transport of a restarted coordinator, while the clients keep running."""
 
     def __init__(self, inner: Transport, faults: Faults | None = None):
         self.inner = inner

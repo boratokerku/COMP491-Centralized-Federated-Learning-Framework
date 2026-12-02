@@ -15,6 +15,8 @@ event and its reason are logged.
     duplicate update                 test_second_update_for_same_round_is_rejected
     stale update                     test_update_for_closed_round_or_old_model_is_rejected
     reconnection in a later round    test_dropped_client_rejoins_in_later_round
+    coordinator restart              test_coordinator_restart_while_collecting_resumes_run
+                                     test_coordinator_crash_during_aggregation_resumes_run
 """
 
 from __future__ import annotations
@@ -124,6 +126,11 @@ class Federation:
         self.coordinator = Coordinator(self.state, self.models, self.clock, repo_root=self.root)
         self.intake = UpdateIntake(self.state, self.models, self.clock)
         return InMemoryTransport(self.coordinator, self.intake, self.state, self.models)
+
+    def restart_coordinator(self):
+        """A new coordinator process over the same stores; the clients keep running."""
+        self.transport.inner = self._new_coordinator()
+        return self.coordinator.resume()
 
     def client_step(self, client: str) -> None:
         try:
@@ -351,3 +358,44 @@ def test_dropped_client_rejoins_in_later_round(federation):
     assert fed.statuses(2)["client_3"] is ParticipantStatus.UPDATE_ACCEPTED
     assert len(fed.state.updates(fed.run_id, 2)) == 4
     assert "client_3" in fed.verified_final()
+
+
+def test_coordinator_restart_while_collecting_resumes_run(federation):
+    fed = federation
+    _open_first_round(fed)
+    for client in ("client_0", "client_1"):
+        fed.client_step(client)
+
+    resumed = fed.restart_coordinator()  # the process died; the gateway kept running
+    assert [(r.round_id, r.round_state, r.ok) for r in resumed] == [
+        (1, RoundState.COLLECTING, True)
+    ]
+    assert fed.events("COORDINATOR_RESUMED", round_state=RoundState.COLLECTING.value)
+
+    for client in ("client_2", "client_3"):
+        fed.client_step(client)
+    assert fed.step() is Step.DONE  # updates accepted before the restart were kept
+    assert len(fed.state.updates(fed.run_id, 1)) == 4
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.state.get_run(fed.run_id).model_version == 2  # resumed, not restarted from v0
+
+
+def test_coordinator_crash_during_aggregation_resumes_run(federation, monkeypatch):
+    fed = federation
+    _open_first_round(fed)
+    fed.clients_step()
+
+    def crash(*args, **kwargs):
+        raise SystemExit("coordinator killed while aggregating")
+
+    monkeypatch.setattr(fed.coordinator, "_aggregate", crash)
+    with pytest.raises(SystemExit):
+        fed.step()
+    assert fed.round(1).state is RoundState.AGGREGATING  # the transition was persisted
+
+    resumed = fed.restart_coordinator()
+    assert resumed[0].round_state is RoundState.AGGREGATING and resumed[0].ok
+    assert fed.step() is Step.DONE  # aggregated again from the stored updates
+    assert fed.round(1).output_model_version == 1
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.state.get_run(fed.run_id).model_version == 2
