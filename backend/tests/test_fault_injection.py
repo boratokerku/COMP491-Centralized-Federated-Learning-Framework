@@ -1,0 +1,197 @@
+"""Failure-case suite (proposal T4.7 and the "Fault handling and recovery" acceptance criterion).
+
+Each test runs a real federation in one process: Coordinator, UpdateIntake, the in-memory
+transport, and four real ClientRuntime sites training SmsTaskSpec on tiny synthetic SMS
+partitions. A FaultyTransport injects one failure, a ManualClock moves time past deadlines.
+Every test checks that the run ends as the round rules say, without stopping, and that the
+event and its reason are logged.
+
+    slow client                      test_slow_client_is_dropped_and_its_late_update_rejected
+"""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import pytest
+
+from cfl.client.http import GatewayUnavailable
+from cfl.client.runtime import ClientRuntime
+from cfl.coordinator.config import RunConfig
+from cfl.coordinator.coordinator import Coordinator, Step
+from cfl.coordinator.intake import UpdateIntake
+from cfl.coordinator.state import RoundState
+from cfl.coordinator.state_store import InMemoryStateStore, ParticipantStatus, RunStatus
+from cfl.core.store import InMemoryModelStore
+from cfl.simulation.faults import FaultyTransport, ManualClock
+from cfl.simulation.transport import InMemoryTransport
+from cfl.tasks.text.spec import SmsTaskSpec
+
+CLIENTS = [f"client_{i}" for i in range(4)]
+DEADLINE_S = 60
+
+HAM = ["see you at lunch", "ok call me later", "running late sorry", "thanks for dinner"]
+SPAM = ["free prize call now", "win cash text claim", "urgent you won a reward"]
+
+
+def _write_split(path: Path, rows: int, offset: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["label", "text"])
+        for i in range(rows):
+            if (i + offset) % 3 == 0:
+                writer.writerow(["spam", f"{SPAM[(i + offset) % len(SPAM)]} {i}"])
+            else:
+                writer.writerow(["ham", f"{HAM[(i + offset) % len(HAM)]} {i}"])
+
+
+@pytest.fixture
+def repo_root(tmp_path: Path) -> Path:
+    """Synthetic SMS partitions in the layout partition_text.py writes."""
+    parts = tmp_path / "data" / "text" / "partitions" / "sms_spam"
+    for index, client in enumerate(CLIENTS):
+        for split, rows in (("train", 12), ("val", 6), ("test", 6)):
+            _write_split(parts / client / f"{split}.csv", rows, offset=index)
+    _write_split(parts / "test.csv", 9, offset=7)
+    return tmp_path
+
+
+def _config(num_rounds: int = 2, min_participants: int = 3) -> RunConfig:
+    return RunConfig.model_validate(
+        {
+            "run": {"name": "fault-injection", "seed": 42, "mode": "simulation"},
+            "task": {"name": "text", "data_dir": "data/text", "num_clients": len(CLIENTS)},
+            "strategy": {"name": "fedavg"},
+            "rounds": {
+                "num_rounds": num_rounds,
+                "client_fraction": 1.0,
+                "min_participants": min_participants,
+                "round_deadline_s": DEADLINE_S,
+                "max_num_samples": 100,
+            },
+            "client": {"local_epochs": 1, "batch_size": 8, "learning_rate": 0.01},
+        }
+    )
+
+
+class Federation:
+    """Coordinator + intake + four ClientRuntime sites, driven one step at a time."""
+
+    def __init__(self, root: Path, tmp_path: Path, config: RunConfig):
+        self.root = root
+        self.clock = ManualClock()
+        self.state = InMemoryStateStore()
+        self.models = InMemoryModelStore()
+        self.transport = FaultyTransport(self._new_coordinator())
+        self.run_id = self.coordinator.start_run(config).run_id
+        self.clients = {
+            client: ClientRuntime(
+                transport=self.transport,
+                task=SmsTaskSpec(),
+                client_id=client,
+                client_version="cfl-client/test",
+                dataset="sms_spam",
+                partition_dir=root / "data" / "text" / "partitions" / "sms_spam" / client,
+                state_dir=tmp_path / "sites" / client,
+                poll_interval_s=0.0,
+                seed=index,
+                log=lambda _: None,
+                sleep=lambda _: None,
+            )
+            for index, client in enumerate(CLIENTS)
+        }
+        for runtime in self.clients.values():
+            runtime.register()
+
+    @property
+    def faults(self):
+        return self.transport.faults
+
+    def _new_coordinator(self) -> InMemoryTransport:
+        self.coordinator = Coordinator(self.state, self.models, self.clock, repo_root=self.root)
+        self.intake = UpdateIntake(self.state, self.models, self.clock)
+        return InMemoryTransport(self.coordinator, self.intake, self.state, self.models)
+
+    def client_step(self, client: str) -> None:
+        try:
+            self.clients[client].step()
+        except GatewayUnavailable:  # ClientRuntime.run() logs it and polls again later
+            pass
+
+    def clients_step(self) -> None:
+        for client in self.clients:
+            self.client_step(client)
+
+    def step(self) -> Step:
+        return self.coordinator.step(self.run_id)
+
+    def round(self, round_id: int):
+        return self.state.get_round(self.run_id, round_id)
+
+    def statuses(self, round_id: int) -> dict[str, ParticipantStatus]:
+        return {p.client_id: p.status for p in self.state.participants(self.run_id, round_id)}
+
+    def events(self, event_type: str, **payload) -> list:
+        return [
+            e
+            for e in self.state.events(self.run_id)
+            if e.event_type == event_type and all(e.payload.get(k) == v for k, v in payload.items())
+        ]
+
+    def run_to_end(self, max_ticks: int = 30) -> RunStatus:
+        """Clients and coordinator take turns; when only the deadline can move the run on,
+        time jumps past it."""
+        for _ in range(max_ticks):
+            step = self.step()
+            if step in (Step.COMPLETED, Step.RUN_FAILED, Step.IDLE):
+                break
+            self.clients_step()
+            if self.step() is Step.COLLECTING:
+                self.clock.advance(DEADLINE_S + 1)
+        for _ in range(3):  # sites that are online fetch and verify the final model
+            self.clients_step()
+        return self.state.get_run(self.run_id).status
+
+    def verified_final(self) -> set[str]:
+        return {c for c, r in self.clients.items() if self.run_id in r.state.finals_verified}
+
+
+@pytest.fixture
+def federation(repo_root: Path, tmp_path: Path) -> Federation:
+    return Federation(repo_root, tmp_path, _config())
+
+
+def _open_first_round(fed: Federation) -> None:
+    assert fed.step() is Step.OPENED
+    assert fed.round(1).state is RoundState.COLLECTING
+
+
+def _pass_deadline(fed: Federation) -> Step:
+    fed.clock.advance(DEADLINE_S + 1)
+    return fed.step()
+
+
+def test_slow_client_is_dropped_and_its_late_update_rejected(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.faults.hold_uploads.add("client_3")  # trains, but its update is late
+    fed.clients_step()
+    assert fed.step() is Step.COLLECTING  # still waiting for client_3
+
+    assert _pass_deadline(fed) is Step.DONE  # 3 of 4 updates meet min_participants
+    assert fed.statuses(1)["client_3"] is ParticipantStatus.DROPOUT
+    assert fed.events("CLIENT_DROPOUT", reason_code="deadline_no_update")[0].client_id == (
+        "client_3"
+    )
+
+    fed.faults.hold_uploads.clear()  # the late update arrives now
+    fed.client_step("client_3")
+    rejected = fed.events("UPDATE_REJECTED", reason_code="stale_round")
+    assert [e.client_id for e in rejected] == ["client_3"]
+    assert len(fed.state.updates(fed.run_id, 1)) == 3
+
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.statuses(2)["client_3"] is ParticipantStatus.UPDATE_ACCEPTED  # back in round 2
+    assert fed.verified_final() == set(CLIENTS)
