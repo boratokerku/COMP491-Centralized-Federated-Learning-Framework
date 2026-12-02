@@ -416,7 +416,9 @@ def train(
 ) -> tuple[dict[str, np.ndarray], float]:
     """Local training with exactly the round config: Adam, class-weighted cross-entropy,
     dropout after the first hidden layer, L2 weight decay, and the FedProx term
-    (mu / 2) * ||w - w_global||^2 when proximal_mu > 0. Returns (new weights, mean batch loss)."""
+    (mu / 2) * ||w - w_global||^2 when proximal_mu > 0, applied as its own step after each Adam
+    step (w -= lr * mu * (w - w_global)), as in cfl.simulation.trainer. Returns (new weights,
+    mean batch loss including the proximal term)."""
     global_weights = {k: v.copy() for k, v in weights.items()}
     w = {k: v.copy() for k, v in weights.items()}
     mu = float(config.get("proximal_mu") or 0.0)
@@ -464,8 +466,6 @@ def train(
             step += 1
             for k in w:
                 g = grads[k]
-                if mu > 0:
-                    g = g + mu * (w[k] - global_weights[k])
                 if weight_decay:
                     g = g + weight_decay * w[k]
                 m[k] = beta1 * m[k] + (1 - beta1) * g
@@ -473,6 +473,8 @@ def train(
                 m_hat = m[k] / (1 - beta1**step)
                 v_hat = v2[k] / (1 - beta2**step)
                 w[k] = w[k] - lr * m_hat / (np.sqrt(v_hat) + eps)
+                if mu > 0:  # FedProx, outside Adam so its gradient is not rescaled
+                    w[k] = w[k] - lr * mu * (w[k] - global_weights[k])
             total += loss
             batches += 1
     return w, total / max(batches, 1)
