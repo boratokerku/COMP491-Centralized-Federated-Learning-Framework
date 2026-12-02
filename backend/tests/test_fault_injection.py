@@ -8,6 +8,8 @@ event and its reason are logged.
 
     slow client                      test_slow_client_is_dropped_and_its_late_update_rejected
     dropout before a round           test_client_offline_before_round_is_dropped_at_deadline
+    dropout during a round           test_client_dropping_out_during_round_is_dropped_at_deadline
+    too few clients (quorum)         test_round_fails_without_quorum_and_run_continues
 """
 
 from __future__ import annotations
@@ -211,3 +213,44 @@ def test_client_offline_before_round_is_dropped_at_deadline(federation):
     assert fed.statuses(1)["client_2"] is ParticipantStatus.DROPOUT
     assert fed.round(1).output_model_version == 1
     assert fed.transport.upload_attempts["client_2"] == 0  # it never trained
+
+
+def test_client_dropping_out_during_round_is_dropped_at_deadline(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.faults.hold_uploads.add("client_1")
+    fed.client_step("client_1")  # got the task and trained...
+    fed.faults.offline.add("client_1")  # ...then the site went down before the upload
+    for client in ("client_0", "client_2", "client_3"):
+        fed.client_step(client)
+    fed.client_step("client_1")
+
+    assert _pass_deadline(fed) is Step.DONE
+    assert fed.statuses(1)["client_1"] is ParticipantStatus.DROPOUT
+    assert {u.client_id for u in fed.state.updates(fed.run_id, 1)} == {
+        "client_0",
+        "client_2",
+        "client_3",
+    }
+    fed.faults.offline.clear()
+    fed.faults.hold_uploads.clear()
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_round_fails_without_quorum_and_run_continues(federation):
+    fed = federation
+    fed.faults.offline.update({"client_0", "client_1"})
+    _open_first_round(fed)
+    fed.clients_step()
+
+    assert _pass_deadline(fed) is Step.FAILED  # 2 updates, min_participants 3
+    round_1 = fed.round(1)
+    assert round_1.state is RoundState.FAILED
+    assert round_1.failure_reason == "quorum_not_met"
+    assert fed.events("ROUND_FAILED", reason_code="quorum_not_met")
+    assert fed.state.get_run(fed.run_id).model_version == 0  # global model unchanged
+
+    fed.faults.offline.clear()
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.round(2).state is RoundState.DONE
+    assert fed.state.get_run(fed.run_id).model_version == 1
