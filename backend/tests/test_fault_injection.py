@@ -12,11 +12,13 @@ event and its reason are logged.
     too few clients (quorum)         test_round_fails_without_quorum_and_run_continues
     temporary connection failure     test_temporary_upload_failure_is_retried_once_counted
     lost answer to an upload         test_lost_upload_answer_is_resent_and_counted_once
+    duplicate update                 test_second_update_for_same_round_is_rejected
 """
 
 from __future__ import annotations
 
 import csv
+import uuid
 from pathlib import Path
 
 import pytest
@@ -28,7 +30,9 @@ from cfl.coordinator.coordinator import Coordinator, Step
 from cfl.coordinator.intake import UpdateIntake
 from cfl.coordinator.state import RoundState
 from cfl.coordinator.state_store import InMemoryStateStore, ParticipantStatus, RunStatus
+from cfl.core.serialization import sha256
 from cfl.core.store import InMemoryModelStore
+from cfl.protocol.messages import UpdateMetadata
 from cfl.simulation.faults import FaultyTransport, ManualClock
 from cfl.simulation.transport import InMemoryTransport
 from cfl.tasks.text.spec import SmsTaskSpec
@@ -283,4 +287,33 @@ def test_lost_upload_answer_is_resent_and_counted_once(federation):
     assert fed.events("UPDATE_RETRY_ACKNOWLEDGED")[0].client_id == "client_0"
     stored = [u for u in fed.state.updates(fed.run_id, 1) if u.client_id == "client_0"]
     assert [u.update_id for u in stored] == [first.update_id]
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def _forged_update(fed: Federation, client: str, round_id: int, model_version: int):
+    """A second, different update from a site: a bug, a replay, or a restarted site that lost
+    its state directory."""
+    weights = fed.models.get(fed.state.find_update(fed.run_id, 1, client).weights_path)
+    meta = UpdateMetadata(
+        run_id=fed.run_id,
+        round_id=round_id,
+        client_id=client,
+        update_id=str(uuid.uuid4()),
+        model_version=model_version,
+        num_samples=12,
+        checksum_sha256=sha256(weights),
+        metrics={},
+    )
+    return fed.transport.upload_update(meta, weights)
+
+
+def test_second_update_for_same_round_is_rejected(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.client_step("client_0")
+
+    ack = _forged_update(fed, "client_0", round_id=1, model_version=0)
+    assert not ack.accepted and ack.reason == "duplicate_update"
+    assert fed.events("UPDATE_REJECTED", reason_code="duplicate_update")
+    assert len(fed.state.updates(fed.run_id, 1)) == 1  # one record per (run, round, client)
     assert fed.run_to_end() is RunStatus.COMPLETED
