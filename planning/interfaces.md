@@ -38,7 +38,7 @@ Produced by `Coordinator.round_config`; clients must not add their own hyperpara
 |---|---|
 | `strategy` | `fedavg` or `fedprox` |
 | `local_epochs`, `batch_size`, `learning_rate`, `weight_decay` | Local training settings (Adam optimizer) |
-| `proximal_mu` | FedProx coefficient; `0.0` for FedAvg. Add `(mu/2)·‖w − w_global‖²` to the loss when > 0 (`cfl.core.strategy.proximal_term`). |
+| `proximal_mu` | FedProx coefficient; `0.0` for FedAvg. When > 0, apply the gradient step of `(mu/2)·‖w − w_global‖²` after each optimizer step, `w ← w − lr·mu·(w − w_global)` (`cfl.core.strategy.proximal_step`); report it in `train_loss` (`proximal_term`). |
 | `class_weights` | `[w_negative, w_positive]` for the cross-entropy loss, fixed for the whole federation |
 
 ## 4. Metric names

@@ -211,3 +211,54 @@ def test_fedprox_changes_local_training_update():
         not torch.equal(fedprox_model.state_dict()[name], fedavg_model.state_dict()[name])
         for name in global_weights
     )
+
+
+def _sparse_sms_batch(rows: int = 64, seed: int = 5) -> tuple[torch.Tensor, torch.Tensor]:
+    """Short messages over a few hundred token ids: every batch uses only a small part of the
+    embedding table, like real SMS data."""
+    generator = torch.Generator().manual_seed(seed)
+    ids = torch.randint(1, 400, (rows, MAX_LEN), generator=generator)
+    ids[:, 8:] = PAD_ID
+    labels = torch.randint(0, 2, (rows,), generator=generator)
+    return ids, labels
+
+
+def _train_from(global_weights, data, mu: float, **overrides) -> dict[str, torch.Tensor]:
+    spec = SmsTaskSpec()
+    model = spec.build_model()
+    model.load_state_dict(global_weights)
+    config = {
+        "local_epochs": 3,
+        "batch_size": 8,
+        "learning_rate": 0.01,
+        "weight_decay": 0.0,
+        "class_weights": None,
+        "proximal_mu": mu,
+        **overrides,
+    }
+    spec.train(model, data, config, global_weights, seed=3)
+    return model.state_dict()
+
+
+def test_fedprox_with_small_mu_stays_close_to_fedavg():
+    """A tiny proximal coefficient barely changes local training. When the term went through
+    Adam, it moved embedding rows by full Adam steps and this failed by orders of magnitude."""
+    global_weights = initial_weights(SmsTaskSpec().build_model, seed=11)
+    data = _sparse_sms_batch()
+
+    fedavg = _train_from(global_weights, data, mu=0.0)
+    fedprox = _train_from(global_weights, data, mu=1e-4)
+
+    for name in global_weights:
+        moved = (fedavg[name] - global_weights[name]).abs().max()
+        assert (fedprox[name] - fedavg[name]).abs().max() <= 1e-3 * moved + 1e-7, name
+
+
+def test_fedprox_step_pulls_weights_back_to_global():
+    """With learning_rate * mu = 1 the proximal step returns every weight to the global model."""
+    global_weights = initial_weights(SmsTaskSpec().build_model, seed=11)
+
+    weights = _train_from(global_weights, _sparse_sms_batch(), mu=2.0, learning_rate=0.5)
+
+    for name, value in global_weights.items():
+        torch.testing.assert_close(weights[name], value, rtol=0, atol=1e-6)

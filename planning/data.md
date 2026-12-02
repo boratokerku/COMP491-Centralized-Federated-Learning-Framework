@@ -299,3 +299,60 @@ views answer different questions: held-out test scores are directly comparable a
 while client-test scores show performance on each client's own distribution. Client test scores
 must not be pooled with the server held-out scores or interpreted as an additional independent
 test set.
+
+### Text: FedAvg vs FedProx, centralized and local only
+
+Reproduce with `python backend/scripts/run_comparison.py --tasks text` (about 2 minutes).
+Seeds 42, 43 and 44, the settings of `sim_text.yaml` (class weights [1.0, 5.0]), 20 rounds.
+FedAvg and FedProx (mu 0.001, 0.01, 0.1) run on the IID partitions and on a label-skew
+partition (Dirichlet split of the same rows, alpha 0.3, seed 42); centralized and local-only
+are the baselines of the previous section. Everything except the last row is scored on the
+server's held-out test set. Files: `results/comparison/text/results.json`, `summary.csv`,
+`report.md` and `curves.png`, in the same layout as the tabular task's.
+
+| Case | F1 | ROC-AUC | PR-AUC | Accuracy |
+|---|---:|---:|---:|---:|
+| FedAvg, IID | 0.868 ± 0.011 | 0.988 ± 0.001 | 0.940 ± 0.015 | 0.965 ± 0.003 |
+| FedProx mu 0.001, IID | 0.865 ± 0.009 | 0.988 ± 0.002 | 0.940 ± 0.016 | 0.964 ± 0.002 |
+| FedProx mu 0.01, IID | 0.865 ± 0.008 | 0.989 ± 0.001 | 0.942 ± 0.012 | 0.964 ± 0.002 |
+| FedProx mu 0.1, IID | 0.869 ± 0.007 | 0.988 ± 0.001 | 0.940 ± 0.015 | 0.965 ± 0.002 |
+| FedAvg, label skew | 0.745 ± 0.047 | 0.978 ± 0.005 | 0.883 ± 0.030 | 0.944 ± 0.008 |
+| FedProx mu 0.001, label skew | 0.743 ± 0.050 | 0.978 ± 0.005 | 0.883 ± 0.030 | 0.944 ± 0.009 |
+| FedProx mu 0.01, label skew | 0.745 ± 0.042 | 0.978 ± 0.005 | 0.883 ± 0.030 | 0.944 ± 0.008 |
+| FedProx mu 0.1, label skew | 0.745 ± 0.037 | 0.978 ± 0.005 | 0.883 ± 0.030 | 0.944 ± 0.007 |
+| Centralized | 0.854 ± 0.011 | 0.985 ± 0.002 | 0.924 ± 0.024 | 0.961 ± 0.003 |
+| Local only (mean of 4 clients) | 0.769 ± 0.030 | 0.969 ± 0.006 | 0.837 ± 0.043 | 0.935 ± 0.007 |
+| Local only, own client test | 0.752 ± 0.011 | 0.972 ± 0.000 | 0.833 ± 0.030 | 0.929 ± 0.006 |
+
+- **IID:** FedAvg and FedProx at every mu are indistinguishable (F1 within 0.004, below one
+  standard deviation). Federated training is at least as good as the centralized baseline
+  (F1 0.868 vs 0.854; the baselines were not tuned separately) and clearly better than
+  training alone (+0.10 F1, +0.10 PR-AUC over local only).
+- **Label skew:** F1 drops from 0.87 to about 0.745 for all methods, while ROC-AUC stays at
+  0.978. Unlike the tabular task, the model becomes too cautious rather than too eager: recall
+  falls from 0.92 to 0.65 at an unchanged precision of about 0.88, so mostly spam is missed.
+  Federated training on skewed clients is still close to local-only training on IID clients
+  and far above it in ranking (PR-AUC 0.883 vs 0.837). FedProx does not change the result at
+  these mu: with Adam and 20 rounds of one local epoch, local models do not drift far enough
+  from the global model for the proximal step to matter.
+- Three seeds on one partition: differences below about 0.01 F1 are noise.
+
+**FedProx implementation note.** An earlier version of these results showed FedProx far below
+FedAvg on text (F1 0.82 at mu 0.01 and 0.68 at mu 0.1 on IID data, 0.08 at mu 0.1 under label
+skew). That was an implementation effect, not FedProx itself: the proximal term was added to
+the loss and therefore went through Adam, which rescales every gradient per parameter. Rows of
+the 16,384 x 64 embedding that a batch does not use then had only the tiny proximal gradient,
+which Adam turned into full-size steps. A one-seed check (seed 42, IID) isolated the cause by
+changing only how the term is applied:
+
+| F1 | mu 0.001 | mu 0.01 | mu 0.1 | mu 1.0 |
+|---|---:|---:|---:|---:|
+| Term in the loss, through Adam (old) | 0.873 | 0.838 | 0.723 | 0.474 |
+| Separate step after Adam (current) | 0.866 | 0.869 | 0.872 | 0.869 |
+
+FedAvg on the same seed: 0.872. The same check on the tabular task moved F1 by at most 0.02,
+since its small dense model updates every parameter in every batch. Local training now applies
+the term as its own step, `w ← w − learning_rate · mu · (w − w_global)`, after each Adam step
+(`cfl.core.strategy.proximal_step`, used by `cfl.simulation.trainer`, the tabular TaskSpec and
+the independent client; `planning/api-spec.md`, section 7). `backend/tests/test_text_spec.py`
+checks that a tiny mu stays close to FedAvg, which failed with the old implementation.

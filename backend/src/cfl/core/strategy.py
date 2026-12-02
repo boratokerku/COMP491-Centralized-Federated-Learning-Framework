@@ -111,6 +111,17 @@ def proximal_term(model: torch.nn.Module, global_weights: StateDict, mu: float) 
     return 0.5 * mu * term
 
 
+def proximal_step(model: torch.nn.Module, global_weights: StateDict, step: float) -> None:
+    """One plain gradient step on the FedProx term, w <- w - step * (w - w_global), with
+    step = learning_rate * mu. Local training applies it after each optimizer step instead of
+    adding proximal_term to the loss: through Adam, the term's gradient would be rescaled per
+    parameter, and embedding rows a batch does not use would take full-size steps driven by
+    the proximal gradient alone (see cfl.simulation.trainer)."""
+    with torch.no_grad():
+        for name, param in model.named_parameters():
+            param.sub_(step * (param - global_weights[name].to(param.device)))
+
+
 def build_strategy(name: str, **kwargs) -> Strategy:
     strategies = {"fedavg": FedAvg, "fedprox": FedProx}
     if name not in strategies:

@@ -15,7 +15,7 @@ import pandas as pd
 import torch
 
 from cfl.core.evaluation import classification_metrics
-from cfl.core.strategy import proximal_term
+from cfl.core.strategy import proximal_step, proximal_term
 from cfl.core.task import Split, TaskSpec
 from cfl.tasks.registry import CONFIGS_DIR
 from cfl.tasks.tabular.data import load_split
@@ -75,11 +75,15 @@ class BankTaskSpec(TaskSpec):
                 for batch in torch.split(order, config["batch_size"]):
                     optimizer.zero_grad()
                     loss = loss_fn(model(inputs[batch]), labels[batch])
-                    if mu > 0:
-                        loss = loss + proximal_term(model, global_weights, mu)
+                    reported = loss.item()
+                    if mu > 0:  # train_loss includes the proximal term
+                        with torch.no_grad():
+                            reported += proximal_term(model, global_weights, mu).item()
                     loss.backward()
                     optimizer.step()
-                    total += loss.item()
+                    if mu > 0:  # FedProx, outside Adam (see cfl.simulation.trainer)
+                        proximal_step(model, global_weights, mu * config["learning_rate"])
+                    total += reported
                     batches += 1
         return {"train_loss": total / max(batches, 1)}
 

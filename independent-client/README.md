@@ -87,7 +87,8 @@ same manifest.
   scaled column; categorical one-hot in the manifest's category order. Nothing is fitted locally.
 * **Model**: `x → fc1 → ReLU → dropout(0.2) → fc2 → ReLU → fc3`, logits `[no, yes]`, weights `[out, in]`.
 * **Local training**: Adam, class-weighted cross-entropy, L2 weight decay, and the FedProx term
-  `(mu/2)·‖w − w_global‖²` when `proximal_mu > 0`, exactly the round config. A check against the
+  `(mu/2)·‖w − w_global‖²` when `proximal_mu > 0` (as its own step after each Adam step, not
+  through Adam), exactly the round config. A check against the
   PyTorch reference with dropout off agrees to about 1e-6 on the weights.
 * **Final model**: SHA-256 of `model.onnx` against `X-Final-Model-SHA256`, every file against
   `artifact.json`, and the reference predictions reproduced in NumPy from `model.safetensors`.
