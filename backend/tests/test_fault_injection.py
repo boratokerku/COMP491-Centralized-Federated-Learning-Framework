@@ -14,6 +14,7 @@ event and its reason are logged.
     lost answer to an upload         test_lost_upload_answer_is_resent_and_counted_once
     duplicate update                 test_second_update_for_same_round_is_rejected
     stale update                     test_update_for_closed_round_or_old_model_is_rejected
+    reconnection in a later round    test_dropped_client_rejoins_in_later_round
 """
 
 from __future__ import annotations
@@ -335,3 +336,18 @@ def test_update_for_closed_round_or_old_model_is_rejected(federation):
     assert fed.events("UPDATE_REJECTED", reason_code="model_version_mismatch")
     assert fed.state.updates(fed.run_id, 2) == []
     assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_dropped_client_rejoins_in_later_round(federation):
+    fed = federation
+    fed.faults.offline.add("client_3")
+    _open_first_round(fed)
+    fed.clients_step()
+    assert _pass_deadline(fed) is Step.DONE
+    assert fed.statuses(1)["client_3"] is ParticipantStatus.DROPOUT
+
+    fed.faults.offline.clear()  # the site reconnects
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.statuses(2)["client_3"] is ParticipantStatus.UPDATE_ACCEPTED
+    assert len(fed.state.updates(fed.run_id, 2)) == 4
+    assert "client_3" in fed.verified_final()
