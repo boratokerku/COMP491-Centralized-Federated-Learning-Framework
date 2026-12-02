@@ -48,11 +48,14 @@ def build_report(
     forward = []
     for test in manifest["forward_reference_tests"]:
         x = torch.tensor([test["model_input"]], dtype=input_dtype)
-        forward.append(
-            ForwardTestOutput(
-                test_id=test["test_id"], logits=forward_reference(build_model(), weights, x)[0]
-            )
-        )
+        try:
+            logits = forward_reference(build_model(), weights, x)[0]
+        except (IndexError, RuntimeError):
+            # A model whose shapes differ from the manifest may not even accept the reference
+            # input (e.g. a smaller embedding table). Report no logits instead of crashing: the
+            # checker rejects the declared parameters (model_shape_mismatch) before outputs.
+            logits = []
+        forward.append(ForwardTestOutput(test_id=test["test_id"], logits=logits))
 
     report = ConformanceReportRequest(
         manifest_version=manifest_id(manifest),
