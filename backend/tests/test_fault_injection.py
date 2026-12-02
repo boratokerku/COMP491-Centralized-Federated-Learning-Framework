@@ -13,6 +13,7 @@ event and its reason are logged.
     temporary connection failure     test_temporary_upload_failure_is_retried_once_counted
     lost answer to an upload         test_lost_upload_answer_is_resent_and_counted_once
     duplicate update                 test_second_update_for_same_round_is_rejected
+    stale update                     test_update_for_closed_round_or_old_model_is_rejected
 """
 
 from __future__ import annotations
@@ -316,4 +317,21 @@ def test_second_update_for_same_round_is_rejected(federation):
     assert not ack.accepted and ack.reason == "duplicate_update"
     assert fed.events("UPDATE_REJECTED", reason_code="duplicate_update")
     assert len(fed.state.updates(fed.run_id, 1)) == 1  # one record per (run, round, client)
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_update_for_closed_round_or_old_model_is_rejected(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.clients_step()
+    assert fed.step() is Step.DONE
+    assert fed.step() is Step.OPENED  # round 2 collects on model v1
+
+    closed = _forged_update(fed, "client_0", round_id=1, model_version=0)
+    assert not closed.accepted and closed.reason == "stale_round"
+    old_model = _forged_update(fed, "client_0", round_id=2, model_version=0)
+    assert not old_model.accepted and old_model.reason == "model_version_mismatch"
+    assert fed.events("UPDATE_REJECTED", reason_code="stale_round")
+    assert fed.events("UPDATE_REJECTED", reason_code="model_version_mismatch")
+    assert fed.state.updates(fed.run_id, 2) == []
     assert fed.run_to_end() is RunStatus.COMPLETED
