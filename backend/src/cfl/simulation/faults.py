@@ -7,6 +7,9 @@ its own retries are exhausted, so the real `ClientRuntime` handles it exactly as
     offline         every call fails: the site is down or disconnected
     hold_uploads    the site trains but its upload does not get through (a straggler, or a
                     site that drops out after it received the task)
+    fail_uploads    the next n uploads fail before reaching the gateway (temporary failure)
+    lose_acks       the next n uploads reach the gateway but the answer is lost, so the client
+                    cannot tell whether it was accepted and resends
 
 `ManualClock` lets a test move time past a round deadline without waiting.
 """
@@ -45,6 +48,8 @@ class ManualClock:
 class Faults:
     offline: set[str] = field(default_factory=set)
     hold_uploads: set[str] = field(default_factory=set)
+    fail_uploads: Counter[str] = field(default_factory=Counter)
+    lose_acks: Counter[str] = field(default_factory=Counter)
 
 
 class FaultyTransport(Transport):
@@ -76,7 +81,14 @@ class FaultyTransport(Transport):
         self._check_online(client, "upload_update")
         if client in self.faults.hold_uploads:
             raise GatewayUnavailable(f"injected: upload of {client} does not get through")
-        return self.inner.upload_update(metadata, weights)
+        if self.faults.fail_uploads[client] > 0:
+            self.faults.fail_uploads[client] -= 1
+            raise GatewayUnavailable(f"injected: temporary failure uploading for {client}")
+        ack = self.inner.upload_update(metadata, weights)
+        if self.faults.lose_acks[client] > 0:
+            self.faults.lose_acks[client] -= 1
+            raise GatewayUnavailable(f"injected: answer to {client}'s upload was lost")
+        return ack
 
     def download_final_artifact(self, run_id: str):
         return self.inner.download_final_artifact(run_id)

@@ -10,6 +10,8 @@ event and its reason are logged.
     dropout before a round           test_client_offline_before_round_is_dropped_at_deadline
     dropout during a round           test_client_dropping_out_during_round_is_dropped_at_deadline
     too few clients (quorum)         test_round_fails_without_quorum_and_run_continues
+    temporary connection failure     test_temporary_upload_failure_is_retried_once_counted
+    lost answer to an upload         test_lost_upload_answer_is_resent_and_counted_once
 """
 
 from __future__ import annotations
@@ -254,3 +256,31 @@ def test_round_fails_without_quorum_and_run_continues(federation):
     assert fed.run_to_end() is RunStatus.COMPLETED
     assert fed.round(2).state is RoundState.DONE
     assert fed.state.get_run(fed.run_id).model_version == 1
+
+
+def test_temporary_upload_failure_is_retried_once_counted(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.faults.fail_uploads["client_0"] = 2  # two failed attempts, the third gets through
+    for _ in range(3):
+        fed.clients_step()
+
+    assert fed.transport.upload_attempts["client_0"] == 3
+    assert [u.client_id for u in fed.state.updates(fed.run_id, 1)].count("client_0") == 1
+    assert fed.step() is Step.DONE  # all four reported before the deadline
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_lost_upload_answer_is_resent_and_counted_once(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.faults.lose_acks["client_0"] = 1  # accepted, but the client never hears it
+    fed.clients_step()
+    first = fed.state.find_update(fed.run_id, 1, "client_0")
+    assert first is not None
+
+    fed.client_step("client_0")  # resends the same update_id from its pending directory
+    assert fed.events("UPDATE_RETRY_ACKNOWLEDGED")[0].client_id == "client_0"
+    stored = [u for u in fed.state.updates(fed.run_id, 1) if u.client_id == "client_0"]
+    assert [u.update_id for u in stored] == [first.update_id]
+    assert fed.run_to_end() is RunStatus.COMPLETED
