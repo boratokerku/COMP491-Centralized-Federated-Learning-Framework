@@ -238,7 +238,13 @@ def conformance(s: ClientSettings, manifest_file: Path | None) -> int:
             f"{own_params[wrong] if wrong < len(own_params) else None}"
         )
     weights = reference_weights(contract)
-    for test in manifest["forward_reference_tests"]:
+    forward_tests = manifest["forward_reference_tests"]
+    if own_params != expected_params:
+        # The reference weights would not mean the same thing, and a model with other shapes
+        # may not even accept the reference input (e.g. a smaller embedding table).
+        print("  skip  forward tests: the model parameters differ from the manifest")
+        forward_tests = []
+    for test in forward_tests:
         net = spec.build_model()
         try:
             net.load_state_dict(weights)
