@@ -287,8 +287,10 @@ or use validation metrics for future tuning; report the test-set reuse as a limi
 ### SMS training baselines
 
 Run just the baselines, without repeating the federated runs, from the repository root with
-`python backend/scripts/run_comparison.py --tasks text --baselines-only --out results/text_baselines`.
-The shared comparison runner reports two local-training baselines against the server's
+`python backend/scripts/baselines_text.py` (trained with `SmsTaskSpec`, the same layout as
+`baselines_tabular.py`; `python backend/scripts/run_comparison.py --tasks text --baselines-only
+--out results/text_baselines` gives identical numbers).
+It reports two local-training baselines against the server's
 held-out test set: one centralized model trained
 on the concatenated client training splits, and one local model per client trained only on that
 client's training split. It also evaluates each local model on that same client's private test
