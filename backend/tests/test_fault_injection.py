@@ -7,6 +7,7 @@ Every test checks that the run ends as the round rules say, without stopping, an
 event and its reason are logged.
 
     slow client                      test_slow_client_is_dropped_and_its_late_update_rejected
+    dropout before a round           test_client_offline_before_round_is_dropped_at_deadline
 """
 
 from __future__ import annotations
@@ -195,3 +196,18 @@ def test_slow_client_is_dropped_and_its_late_update_rejected(federation):
     assert fed.run_to_end() is RunStatus.COMPLETED
     assert fed.statuses(2)["client_3"] is ParticipantStatus.UPDATE_ACCEPTED  # back in round 2
     assert fed.verified_final() == set(CLIENTS)
+
+
+def test_client_offline_before_round_is_dropped_at_deadline(federation):
+    """The coordinator has no liveness signal: a site that is down when the round opens is
+    still selected (eligibility comes from registration and conformance), never fetches the
+    task, and is marked a dropout at the deadline; the round proceeds without it."""
+    fed = federation
+    fed.faults.offline.add("client_2")
+    _open_first_round(fed)
+    fed.clients_step()
+
+    assert _pass_deadline(fed) is Step.DONE
+    assert fed.statuses(1)["client_2"] is ParticipantStatus.DROPOUT
+    assert fed.round(1).output_model_version == 1
+    assert fed.transport.upload_attempts["client_2"] == 0  # it never trained
