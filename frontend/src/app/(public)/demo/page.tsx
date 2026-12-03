@@ -31,7 +31,7 @@ export default function Demo() {
           </li>
           {scripted.length > 0 && (
             <li>
-              A local simulation cannot lose a client or crash, so the{" "}
+              The run this replay is based on had no failures, so the{" "}
               {scripted
                 .map((e) =>
                   e.type === "CLIENT_DROPOUT"
@@ -39,7 +39,9 @@ export default function Demo() {
                     : `coordinator restart in round ${e.round}`,
                 )
                 .join(" and the ")}{" "}
-              are scripted to show how the real system reacts. Client names are made up.
+              are scripted to show how the real system reacts. Client names are made up. The same
+              kinds of failure are injected into the real client and coordinator code by the
+              framework&apos;s automated tests (<code>backend/tests/test_fault_injection.py</code>).
             </li>
           )}
           <li>

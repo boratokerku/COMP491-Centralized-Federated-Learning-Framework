@@ -47,16 +47,16 @@ const datasets: {
       "With IID clients, FedAvg and FedProx up to μ=0.01 are within 0.002 F1 of each other. μ=0.1 scores slightly lower.",
       "Clients that train alone average a lower F1 than the federated runs with IID clients (0.45 against 0.51 to 0.52).",
     ],
-    note: "Label-skew results for this dataset are not shown yet: they are being checked.",
+    note: "Label-skew results for this dataset are not shown yet: they are being checked. The FedProx rows were run before a fix in how FedProx is applied; in a one-seed check, the fix changed tabular F1 by at most 0.02.",
   },
   {
     key: "text",
     title: "SMS Spam (text)",
     about: "Classifies SMS messages as spam or not. About 13% of the messages are spam after removing duplicates.",
     findings: [
-      "With IID clients, FedAvg reaches a higher F1 than clients that train alone (0.87 against 0.77).",
-      "FedProx scores below FedAvg at both tested values of μ, with IID and with label-skewed clients.",
-      "Label skew lowers F1 for every federated method. FedAvg holds up best (0.74).",
+      "With IID clients, FedAvg and FedProx at every tested μ are within 0.004 F1 of each other (0.865 to 0.869).",
+      "Federated training with IID clients scores at least as high as the pooled-data baseline (0.87 against 0.85) and well above clients that train alone (0.77).",
+      "With label-skewed clients, F1 drops to about 0.745 for every federated method, while ROC-AUC stays at 0.978. The models mostly miss spam: recall falls from 0.92 to 0.65.",
     ],
   },
 ];
