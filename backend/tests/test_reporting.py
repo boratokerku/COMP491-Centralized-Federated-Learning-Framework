@@ -278,6 +278,9 @@ def test_generate_report_writes_all_files(state, tmp_path):
     for png in (report_dir / "plots").glob("*.png"):
         assert png.read_bytes().startswith(b"\x89PNG")
     assert len(keys) == 3 + len(plots)
+    # The website runs as another user than the report writer, so it needs read permission.
+    for key in keys:
+        assert (tmp_path / key).stat().st_mode & 0o777 == 0o644
     assert json.loads((report_dir / "summary.json").read_text())["run"]["run_id"] == RUN_ID
 
 

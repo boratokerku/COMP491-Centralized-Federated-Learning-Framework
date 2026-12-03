@@ -9,7 +9,7 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 // Cases left out of the page.
 // tabular label skew: these runs used max_num_samples 10000, but one skewed client has more
 // training rows than that, so its updates were over the cap. Remove after a re-run.
-const SKIP = { tabular: (name) => name.endsWith("_label_skew") };
+const SKIP = {};
 
 const METRICS = ["f1", "roc_auc", "pr_auc", "accuracy"];
 

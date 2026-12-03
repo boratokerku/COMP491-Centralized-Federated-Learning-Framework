@@ -37,6 +37,44 @@ export const advisors = ["Prof. Mehmet Emre Gürsoy", "Prof. Barış Akgün"];
 // Weekly progress notes, newest first. Add one entry per week until the end of the semester.
 export const updates: { week: string; date: string; items: string[] }[] = [
   {
+    week: "Week 8",
+    date: "2026-12-04",
+    items: [
+      "Bank Marketing FedAvg/FedProx comparison re-run with all four clients and the corrected FedProx step; the label-skew analysis was rewritten.",
+      "Non-conforming bank TaskSpec variants added for the conformance demo, each rejected by the gateway checker and the conformance CLI.",
+      "Final model delivery tests added: formats, checksums, client verification, refused clients and unavailable runs.",
+      "Results page now shows label-skew results for both datasets.",
+    ],
+  },
+  {
+    week: "Week 7",
+    date: "2026-12-03",
+    items: [
+      "Fault-injection tests: slow and offline clients, dropouts, lost answers and retries, stale or duplicate updates, and a coordinator restart.",
+      "FedProx fixed so the proximal term is applied as its own step after Adam. The SMS comparison was re-run; FedProx now matches FedAvg.",
+      "Non-conforming SMS client variants added to the conformance tests; text baselines script added.",
+      "Website: redesigned landing and team pages, a security and privacy section in the documentation, and a results page.",
+    ],
+  },
+  {
+    week: "Week 6",
+    date: "2026-11-26",
+    items: [
+      "Privacy extension: update clipping, calibrated noise, and secure aggregation (SecAgg+) with dropout recovery. All optional and off by default.",
+      "Optional mutual TLS between clients and the gateway.",
+      "Run reports show the privacy settings of a run.",
+    ],
+  },
+  {
+    week: "Week 5",
+    date: "2026-11-14",
+    items: [
+      "Bank Marketing client: task spec, federated hyperparameter tuning, centralized and local-only baselines, and a FedAvg vs. FedProx comparison.",
+      "Independent-implementation client with incompatible variants; API specification v1.2.0 documents the client rules it found.",
+      "SMS Spam client: tuned class weights, local client test baselines, and tests that reject incompatible clients.",
+    ],
+  },
+  {
     week: "Week 4",
     date: "2026-11-05",
     items: [
