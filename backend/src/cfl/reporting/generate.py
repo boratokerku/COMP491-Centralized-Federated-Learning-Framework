@@ -7,7 +7,7 @@ import io
 import json
 
 from cfl.coordinator.state_store import StateStore
-from cfl.core.store import ModelStore
+from cfl.core.store import FileModelStore, ModelStore
 from cfl.reporting.data import RunData, load_run_data
 from cfl.reporting.markdown import render_markdown
 from cfl.reporting.plots import render_plots
@@ -67,4 +67,8 @@ def generate_report(state: StateStore, models: ModelStore, run_id: str) -> list[
     files.update({f"{base}/plots/{name}": png for name, png in plots.items()})
     for key, content in files.items():
         models.put(key, content)
+        if isinstance(models, FileModelStore):
+            # The store creates owner-only files, but the website reads the reports as a
+            # different user. Only the report files are opened up; model files stay as they are.
+            (models.root / key).chmod(0o644)
     return list(files)
