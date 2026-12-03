@@ -7,11 +7,22 @@ Every test checks that the run ends as the round rules say, without stopping, an
 event and its reason are logged.
 
     slow client                      test_slow_client_is_dropped_and_its_late_update_rejected
+    dropout before a round           test_client_offline_before_round_is_dropped_at_deadline
+    dropout during a round           test_client_dropping_out_during_round_is_dropped_at_deadline
+    too few clients (quorum)         test_round_fails_without_quorum_and_run_continues
+    temporary connection failure     test_temporary_upload_failure_is_retried_once_counted
+    lost answer to an upload         test_lost_upload_answer_is_resent_and_counted_once
+    duplicate update                 test_second_update_for_same_round_is_rejected
+    stale update                     test_update_for_closed_round_or_old_model_is_rejected
+    reconnection in a later round    test_dropped_client_rejoins_in_later_round
+    coordinator restart              test_coordinator_restart_while_collecting_resumes_run
+                                     test_coordinator_crash_during_aggregation_resumes_run
 """
 
 from __future__ import annotations
 
 import csv
+import uuid
 from pathlib import Path
 
 import pytest
@@ -23,7 +34,9 @@ from cfl.coordinator.coordinator import Coordinator, Step
 from cfl.coordinator.intake import UpdateIntake
 from cfl.coordinator.state import RoundState
 from cfl.coordinator.state_store import InMemoryStateStore, ParticipantStatus, RunStatus
+from cfl.core.serialization import sha256
 from cfl.core.store import InMemoryModelStore
+from cfl.protocol.messages import UpdateMetadata
 from cfl.simulation.faults import FaultyTransport, ManualClock
 from cfl.simulation.transport import InMemoryTransport
 from cfl.tasks.text.spec import SmsTaskSpec
@@ -114,6 +127,11 @@ class Federation:
         self.intake = UpdateIntake(self.state, self.models, self.clock)
         return InMemoryTransport(self.coordinator, self.intake, self.state, self.models)
 
+    def restart_coordinator(self):
+        """A new coordinator process over the same stores; the clients keep running."""
+        self.transport.inner = self._new_coordinator()
+        return self.coordinator.resume()
+
     def client_step(self, client: str) -> None:
         try:
             self.clients[client].step()
@@ -195,3 +213,189 @@ def test_slow_client_is_dropped_and_its_late_update_rejected(federation):
     assert fed.run_to_end() is RunStatus.COMPLETED
     assert fed.statuses(2)["client_3"] is ParticipantStatus.UPDATE_ACCEPTED  # back in round 2
     assert fed.verified_final() == set(CLIENTS)
+
+
+def test_client_offline_before_round_is_dropped_at_deadline(federation):
+    """The coordinator has no liveness signal: a site that is down when the round opens is
+    still selected (eligibility comes from registration and conformance), never fetches the
+    task, and is marked a dropout at the deadline; the round proceeds without it."""
+    fed = federation
+    fed.faults.offline.add("client_2")
+    _open_first_round(fed)
+    fed.clients_step()
+
+    assert _pass_deadline(fed) is Step.DONE
+    assert fed.statuses(1)["client_2"] is ParticipantStatus.DROPOUT
+    assert fed.round(1).output_model_version == 1
+    assert fed.transport.upload_attempts["client_2"] == 0  # it never trained
+
+
+def test_client_dropping_out_during_round_is_dropped_at_deadline(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.faults.hold_uploads.add("client_1")
+    fed.client_step("client_1")  # got the task and trained...
+    fed.faults.offline.add("client_1")  # ...then the site went down before the upload
+    for client in ("client_0", "client_2", "client_3"):
+        fed.client_step(client)
+    fed.client_step("client_1")
+
+    assert _pass_deadline(fed) is Step.DONE
+    assert fed.statuses(1)["client_1"] is ParticipantStatus.DROPOUT
+    assert {u.client_id for u in fed.state.updates(fed.run_id, 1)} == {
+        "client_0",
+        "client_2",
+        "client_3",
+    }
+    fed.faults.offline.clear()
+    fed.faults.hold_uploads.clear()
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_round_fails_without_quorum_and_run_continues(federation):
+    fed = federation
+    fed.faults.offline.update({"client_0", "client_1"})
+    _open_first_round(fed)
+    fed.clients_step()
+
+    assert _pass_deadline(fed) is Step.FAILED  # 2 updates, min_participants 3
+    round_1 = fed.round(1)
+    assert round_1.state is RoundState.FAILED
+    assert round_1.failure_reason == "quorum_not_met"
+    assert fed.events("ROUND_FAILED", reason_code="quorum_not_met")
+    assert fed.state.get_run(fed.run_id).model_version == 0  # global model unchanged
+
+    fed.faults.offline.clear()
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.round(2).state is RoundState.DONE
+    assert fed.state.get_run(fed.run_id).model_version == 1
+
+
+def test_temporary_upload_failure_is_retried_once_counted(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.faults.fail_uploads["client_0"] = 2  # two failed attempts, the third gets through
+    for _ in range(3):
+        fed.clients_step()
+
+    assert fed.transport.upload_attempts["client_0"] == 3
+    assert [u.client_id for u in fed.state.updates(fed.run_id, 1)].count("client_0") == 1
+    assert fed.step() is Step.DONE  # all four reported before the deadline
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_lost_upload_answer_is_resent_and_counted_once(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.faults.lose_acks["client_0"] = 1  # accepted, but the client never hears it
+    fed.clients_step()
+    first = fed.state.find_update(fed.run_id, 1, "client_0")
+    assert first is not None
+
+    fed.client_step("client_0")  # resends the same update_id from its pending directory
+    assert fed.events("UPDATE_RETRY_ACKNOWLEDGED")[0].client_id == "client_0"
+    stored = [u for u in fed.state.updates(fed.run_id, 1) if u.client_id == "client_0"]
+    assert [u.update_id for u in stored] == [first.update_id]
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def _forged_update(fed: Federation, client: str, round_id: int, model_version: int):
+    """A second, different update from a site: a bug, a replay, or a restarted site that lost
+    its state directory."""
+    weights = fed.models.get(fed.state.find_update(fed.run_id, 1, client).weights_path)
+    meta = UpdateMetadata(
+        run_id=fed.run_id,
+        round_id=round_id,
+        client_id=client,
+        update_id=str(uuid.uuid4()),
+        model_version=model_version,
+        num_samples=12,
+        checksum_sha256=sha256(weights),
+        metrics={},
+    )
+    return fed.transport.upload_update(meta, weights)
+
+
+def test_second_update_for_same_round_is_rejected(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.client_step("client_0")
+
+    ack = _forged_update(fed, "client_0", round_id=1, model_version=0)
+    assert not ack.accepted and ack.reason == "duplicate_update"
+    assert fed.events("UPDATE_REJECTED", reason_code="duplicate_update")
+    assert len(fed.state.updates(fed.run_id, 1)) == 1  # one record per (run, round, client)
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_update_for_closed_round_or_old_model_is_rejected(federation):
+    fed = federation
+    _open_first_round(fed)
+    fed.clients_step()
+    assert fed.step() is Step.DONE
+    assert fed.step() is Step.OPENED  # round 2 collects on model v1
+
+    closed = _forged_update(fed, "client_0", round_id=1, model_version=0)
+    assert not closed.accepted and closed.reason == "stale_round"
+    old_model = _forged_update(fed, "client_0", round_id=2, model_version=0)
+    assert not old_model.accepted and old_model.reason == "model_version_mismatch"
+    assert fed.events("UPDATE_REJECTED", reason_code="stale_round")
+    assert fed.events("UPDATE_REJECTED", reason_code="model_version_mismatch")
+    assert fed.state.updates(fed.run_id, 2) == []
+    assert fed.run_to_end() is RunStatus.COMPLETED
+
+
+def test_dropped_client_rejoins_in_later_round(federation):
+    fed = federation
+    fed.faults.offline.add("client_3")
+    _open_first_round(fed)
+    fed.clients_step()
+    assert _pass_deadline(fed) is Step.DONE
+    assert fed.statuses(1)["client_3"] is ParticipantStatus.DROPOUT
+
+    fed.faults.offline.clear()  # the site reconnects
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.statuses(2)["client_3"] is ParticipantStatus.UPDATE_ACCEPTED
+    assert len(fed.state.updates(fed.run_id, 2)) == 4
+    assert "client_3" in fed.verified_final()
+
+
+def test_coordinator_restart_while_collecting_resumes_run(federation):
+    fed = federation
+    _open_first_round(fed)
+    for client in ("client_0", "client_1"):
+        fed.client_step(client)
+
+    resumed = fed.restart_coordinator()  # the process died; the gateway kept running
+    assert [(r.round_id, r.round_state, r.ok) for r in resumed] == [
+        (1, RoundState.COLLECTING, True)
+    ]
+    assert fed.events("COORDINATOR_RESUMED", round_state=RoundState.COLLECTING.value)
+
+    for client in ("client_2", "client_3"):
+        fed.client_step(client)
+    assert fed.step() is Step.DONE  # updates accepted before the restart were kept
+    assert len(fed.state.updates(fed.run_id, 1)) == 4
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.state.get_run(fed.run_id).model_version == 2  # resumed, not restarted from v0
+
+
+def test_coordinator_crash_during_aggregation_resumes_run(federation, monkeypatch):
+    fed = federation
+    _open_first_round(fed)
+    fed.clients_step()
+
+    def crash(*args, **kwargs):
+        raise SystemExit("coordinator killed while aggregating")
+
+    monkeypatch.setattr(fed.coordinator, "_aggregate", crash)
+    with pytest.raises(SystemExit):
+        fed.step()
+    assert fed.round(1).state is RoundState.AGGREGATING  # the transition was persisted
+
+    resumed = fed.restart_coordinator()
+    assert resumed[0].round_state is RoundState.AGGREGATING and resumed[0].ok
+    assert fed.step() is Step.DONE  # aggregated again from the stored updates
+    assert fed.round(1).output_model_version == 1
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.state.get_run(fed.run_id).model_version == 2
