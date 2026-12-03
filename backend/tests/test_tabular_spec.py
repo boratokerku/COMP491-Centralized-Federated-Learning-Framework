@@ -4,11 +4,13 @@ from pathlib import Path
 import pytest
 import torch
 
+from cfl.client.__main__ import main as client_main
 from cfl.conformance.checker import check_report
 from cfl.conformance.report import build_report
-from cfl.core.contract import initial_weights
+from cfl.core.contract import ModelContract, initial_weights
 from cfl.core.serialization import sha256
 from cfl.tasks.tabular.model import INPUT_DIM, contract
+from cfl.tasks.tabular.nonconforming import VARIANTS
 from cfl.tasks.tabular.preprocessing import output_feature_names
 from cfl.tasks.tabular.spec import BankTaskSpec
 
@@ -193,3 +195,49 @@ def test_duration_column_is_ignored():
     with_duration = spec.preprocess({**RAW_PRIOR_CONTACT, "duration": 500})
 
     assert with_duration == spec.preprocess(RAW_PRIOR_CONTACT)
+
+
+@pytest.mark.parametrize("variant", sorted(VARIANTS))
+def test_conformance_rejects_incompatible_client_variants(variant):
+    """The report a non-conforming client builds is rejected by the gateway's checker."""
+    spec_class, expected_code = VARIANTS[variant]
+    spec = spec_class()
+    model = MANIFEST["model"]
+    report = build_report(
+        manifest=MANIFEST,
+        manifest_sha256=sha256(MANIFEST_PATH.read_bytes()),
+        client_id=f"bank-{variant}-client",
+        client_version="test",
+        preprocess=spec.preprocess,
+        build_model=spec.build_model,
+        contract=ModelContract.from_model(
+            spec.build_model(), model["architecture_id"], model["architecture_version"]
+        ),
+    )
+
+    assert not report.client_passed
+    result = check_report(MANIFEST, sha256(MANIFEST_PATH.read_bytes()), report)
+    assert not result.passed, variant
+    assert result.reason_code == expected_code, (variant, result)
+
+
+@pytest.mark.parametrize("variant", sorted(VARIANTS))
+def test_conformance_cli_rejects_variant_with_expected_code(variant, capsys):
+    """`python -m cfl.client conformance` exits 1 and names the gateway's rejection code."""
+    spec_class, expected_code = VARIANTS[variant]
+
+    code = client_main(
+        [
+            "conformance",
+            "--task",
+            "tabular",
+            "--task-spec",
+            f"cfl.tasks.tabular.nonconforming:{spec_class.__name__}",
+            "--manifest",
+            str(MANIFEST_PATH),
+        ]
+    )
+    out = capsys.readouterr().out
+
+    assert code == 1, out
+    assert f"NOT conformant: {expected_code}:" in out, out
