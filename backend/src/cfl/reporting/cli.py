@@ -1,8 +1,8 @@
 """`cfl-report <run_id>`: write the report of a finished run.
 
 The database comes from CFL_DATABASE_URL and the model volume from CFL_MODELS_DIR (or
---models-dir). Until the coordinator calls `generate_report` itself when a run completes,
-run this by hand.
+--models-dir). The coordinator service writes the report itself when a run finishes; use
+this for runs that finished before that, or to write a report again.
 """
 
 from __future__ import annotations

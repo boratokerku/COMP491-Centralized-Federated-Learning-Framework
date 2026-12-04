@@ -360,3 +360,21 @@ def test_cli_needs_a_models_dir(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         report_main([RUN_ID])
     assert exc.value.code == 2
+
+
+def test_coordinator_service_writes_the_report_when_a_run_finishes(state):
+    from cfl.coordinator.__main__ import report_if_finished
+    from cfl.coordinator.coordinator import Coordinator, Step
+
+    models = InMemoryModelStore()
+    coordinator = Coordinator(state, models)
+
+    assert report_if_finished(coordinator, RUN_ID, Step.DONE) == []
+    assert not models.exists(f"{RUN_ID}/report/summary.json")
+
+    keys = report_if_finished(coordinator, RUN_ID, Step.COMPLETED)
+    assert f"{RUN_ID}/report/summary.json" in keys
+    assert json.loads(models.get(f"{RUN_ID}/report/summary.json"))
+
+    # A report that cannot be written is logged, not raised: the run is already decided.
+    assert report_if_finished(coordinator, "no-such-run", Step.RUN_FAILED) == []

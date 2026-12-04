@@ -2,7 +2,8 @@
 
 State lives in PostgreSQL (CFL_DATABASE_URL), model files under --models. On start it resumes
 every RUNNING run from its persisted state (never from round 0), then keeps stepping them. It
-can be stopped at any time (SIGTERM, Ctrl+C) and started again.
+can be stopped at any time (SIGTERM, Ctrl+C) and started again. When a run finishes (completed
+or failed) it writes the run's report under <models>/<run_id>/report/, as `cfl-report` does.
 """
 
 from __future__ import annotations
@@ -16,6 +17,25 @@ from cfl.coordinator.config import load_run_config
 from cfl.coordinator.coordinator import REPO_ROOT, Coordinator, Step
 from cfl.core.store import FileModelStore
 from cfl.db.state_store import PostgresStateStore, engine_from_env
+from cfl.reporting.generate import generate_report
+
+FINISHED = (Step.COMPLETED, Step.RUN_FAILED)
+
+
+def report_if_finished(coordinator: Coordinator, run_id: str, step: Step) -> list[str]:
+    """Write the report of a run that has just finished; return the keys written.
+
+    The run is already decided and persisted, so a report that cannot be written is logged
+    and left for `cfl-report <run_id>`; it never stops the coordinator."""
+    if step not in FINISHED:
+        return []
+    try:
+        keys = generate_report(coordinator.state, coordinator.models, run_id)
+    except Exception as exc:  # noqa: BLE001 - reporting must not take the coordinator down
+        print(f"run {run_id}: report not written ({exc}); run cfl-report {run_id}", flush=True)
+        return []
+    print(f"run {run_id}: report written ({len(keys)} files)", flush=True)
+    return keys
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
         if last.get(run_id) is not step:
             print(f"run {run_id}: {step.value}", flush=True)
             last[run_id] = step
+            report_if_finished(coordinator, run_id, step)
 
     try:
         coordinator.serve(poll_interval_s=args.poll_interval, on_step=log, resume=False)
