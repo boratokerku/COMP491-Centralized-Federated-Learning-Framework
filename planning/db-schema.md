@@ -45,14 +45,17 @@ One configured experiment. Stores the current model pointer for restart recovery
 | `task_name` | `TEXT` | **NOT NULL**, e.g. `bank_marketing` |
 | `seed` | `BIGINT` | **NOT NULL** |
 | `config` | `JSONB` | **NOT NULL**; immutable effective run configuration |
+| `config_sha256` | `CHAR(64)` | **NOT NULL**; SHA-256 of the effective config, pinned for audit and resume |
 | `protocol_version` | `TEXT` | **NOT NULL** |
 | `model_version` | `INTEGER` | **NOT NULL DEFAULT 0 CHECK (model_version >= 0)`; latest committed global model |
 | `model_path` | `TEXT` | nullable until initial model is saved; relative path in file storage |
 | `model_sha256` | `CHAR(64)` | nullable until initial model is saved |
 | `manifest_version` | `TEXT` | **NOT NULL**; conformance contract pinned for the run |
+| `manifest_sha256` | `CHAR(64)` | **NOT NULL**; SHA-256 of the manifest file served to clients |
 | `preprocessing_version` | `TEXT` | **NOT NULL** |
 | `model_architecture` | `TEXT` | **NOT NULL** |
 | `model_architecture_version` | `TEXT` | **NOT NULL** |
+| `model_fingerprint` | `CHAR(64)` | **NOT NULL**; fingerprint of the model parameter contract (names, shapes, dtypes) |
 | `started_at` | `TIMESTAMPTZ` | nullable until run starts |
 | `completed_at` | `TIMESTAMPTZ` | nullable |
 | `failure_reason` | `TEXT` | nullable; terminal run failure reason |
@@ -81,7 +84,7 @@ One attempted round within a run. Failed rounds are retained with their reason s
 | `deadline_at` | `TIMESTAMPTZ` | **NOT NULL** |
 | `opened_at` | `TIMESTAMPTZ` | **NOT NULL** |
 | `closed_at` | `TIMESTAMPTZ` | nullable; when terminal state is reached |
-| `failure_reason` | `TEXT` | nullable; required when `state='FAILED'` |
+| `failure_reason` | `TEXT` | nullable; required when `state='FAILED'`: **CHECK (state <> 'FAILED' OR failure_reason IS NOT NULL)** |
 | `state_version` | `BIGINT` | **NOT NULL DEFAULT 0**; incremented on each transition to detect stale writes |
 | `created_at` | `TIMESTAMPTZ` | **NOT NULL DEFAULT now()** |
 
@@ -153,12 +156,12 @@ Append-only audit trail for registration, conformance, protocol messages, round 
 | `round_id` | `INTEGER` | nullable; paired with `run_id` in **FK** → `rounds(run_id, round_id)` |
 | `client_id` | `TEXT` | nullable **FK** → `clients.client_id` |
 | `event_type` | `TEXT` | **NOT NULL**; stable event name, e.g. `UPDATE_ACCEPTED`, `COORDINATOR_RESUMED` |
-| `message_type` | `TEXT` | nullable; `register`, `task`, `model_download`, `update_upload`, `final_model_download` |
+| `message_type` | `TEXT` | nullable; `register`, `task`, `model_download`, `update_upload`, `final_model_download`; filled from `details.message_type` when present |
 | `status` | `TEXT` | nullable; outcome such as `accepted`, `rejected`, `failed` |
-| `reason_code` | `TEXT` | nullable stable rejection/failure code |
+| `reason_code` | `TEXT` | nullable stable rejection/failure code; filled from `details.reason_code` when present |
 | `occurred_at` | `TIMESTAMPTZ` | **NOT NULL DEFAULT now()** |
 | `duration_ms` | `DOUBLE PRECISION` | nullable; duration for this operation |
-| `message_bytes` | `BIGINT` | nullable **CHECK (message_bytes >= 0)** |
+| `message_bytes` | `BIGINT` | nullable **CHECK (message_bytes >= 0)**; filled from `details.bytes` when present |
 | `details` | `JSONB` | **NOT NULL DEFAULT '{}'**; non-sensitive diagnostic context |
 
 Use indexes on `(run_id, occurred_at)`, `(run_id, round_id, occurred_at)`, and `(client_id, occurred_at)`. Do not put bearer tokens, raw data, or weight contents in `details`.
@@ -257,11 +260,12 @@ This inventory follows all database arrows in `diagrams/sequence/01_registration
 
 ## Implementation notes
 
-The schema is implemented in `backend/src/cfl/db/schema.py` and created by the Alembic migration `backend/migrations/versions/0001_initial_schema.py`. Additions to the design above, to be confirmed by the schema owner:
+The schema is implemented in `backend/src/cfl/db/schema.py` and created by the Alembic migration `backend/migrations/versions/0001_initial_schema.py`. Additions made during implementation, reviewed and confirmed by the schema owner on 2026-12-03 and now part of the tables above:
 
 - `runs.config_sha256`, `runs.manifest_sha256` and `runs.model_fingerprint` (`CHAR(64)`, **NOT NULL**): the run pins the exact config, served manifest artifact and model parameter contract for audit and resume.
 - `rounds`: `CHECK (state <> 'FAILED' OR failure_reason IS NOT NULL)` enforces "required when FAILED".
 - `events.message_type`, `reason_code` and `message_bytes` are filled from the event details (`message_type`, `reason_code`, `bytes`) when present.
+- SHA-256 columns documented as `CHAR(64)` are `VARCHAR(64)` in the implementation (`String(64)`); they always hold 64 hex characters, so the content is the same.
 
 The coordinator reads and writes these tables only through `cfl.db.state_store.PostgresStateStore` (interface: `cfl.coordinator.state_store.StateStore`). Round transitions update the row only when `state_version` is unchanged (`UPDATE ... WHERE state_version = :expected`), so a stale writer fails instead of overwriting newer state.
 
