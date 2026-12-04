@@ -31,7 +31,6 @@ from cfl.core.artifact import (
     final_key,
     verify_artifact,
 )
-from cfl.core.contract import initial_weights
 from cfl.core.serialization import bytes_to_state_dict, sha256
 from cfl.core.store import InMemoryModelStore
 from cfl.gateway.app import create_app
@@ -262,21 +261,31 @@ def test_failed_run_has_no_final_model(repo_root):
     assert response.json()["error"]["code"] == "no_final_model"
 
 
-def test_run_without_any_successful_round_still_delivers_the_untrained_model(repo_root):
-    """Documents current behaviour, which looks wrong: every site holds 18 training rows, so a
-    cap of 1 rejects all updates and both rounds fail, yet the run is COMPLETED and the initial
-    model v0 is delivered as the final model. Update this test if the coordinator changes."""
+def test_run_without_any_successful_round_fails_and_delivers_no_model(repo_root):
+    """Every site holds 18 training rows, so a cap of 1 rejects all updates and both rounds
+    fail. No round committed a model, so the run FAILS and the untrained initial model v0 is
+    never packaged or delivered as the final model."""
     result = run_simulation(_config(max_num_samples=1), repo_root=repo_root)
     run = result.run
-    assert run.status is RunStatus.COMPLETED
+    assert run.status is RunStatus.FAILED
+    assert run.failure_reason == "no_successful_round"
     assert run.model_version == 0
+    assert run.final_model_path is None
+    assert result.verified_by == []
+
+    failed = [e for e in result.state.events(run.run_id) if e.event_type == "RUN_FAILED"]
+    assert [e.payload for e in failed] == [
+        {
+            "reason_code": "no_successful_round",
+            "round_failures": {"1": "quorum_not_met", "2": "quorum_not_met"},
+        }
+    ]
+    assert not any(e.event_type == "RUN_COMPLETED" for e in result.state.events(run.run_id))
 
     response = _get(_gateway(result.state, result.models), run.run_id, format="safetensors")
 
-    assert response.status_code == 200
-    delivered = bytes_to_state_dict(response.content)
-    untrained = initial_weights(BankTaskSpec().build_model, seed=run.seed)
-    assert all(torch.equal(delivered[name], untrained[name]) for name in untrained)
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "no_final_model"
 
 
 @pytest.mark.parametrize(

@@ -58,7 +58,7 @@ def run_simulation(
         step = coordinator.step(run.run_id)
         if step in (Step.DONE, Step.FAILED) and on_round_closed is not None:
             on_round_closed(state.latest_round(run.run_id), state)
-        if step in (Step.COMPLETED, Step.IDLE):
+        if step in (Step.COMPLETED, Step.RUN_FAILED, Step.IDLE):
             break
         for client in clients:
             client.tick()

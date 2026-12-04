@@ -87,7 +87,7 @@ class Step(StrEnum):
     DONE = "done"  # round aggregated, global model advanced
     FAILED = "failed"  # round failed (quorum, aggregation or evaluation), model unchanged
     COMPLETED = "completed"  # all rounds attempted, final model delivered, run finished
-    RUN_FAILED = "run_failed"  # the run cannot continue (e.g. final model export failed)
+    RUN_FAILED = "run_failed"  # the run cannot continue (no round succeeded, export failed)
     IDLE = "idle"  # run is not running
 
 
@@ -1028,8 +1028,30 @@ class Coordinator:
     def _complete_run(self, run: RunRecord, config: RunConfig) -> Step:
         """Package the final global model (ONNX verified against PyTorch), write the files,
         then mark the run COMPLETED with a pointer to them. Re-running after a crash rebuilds
-        and overwrites the same files atomically."""
+        and overwrites the same files atomically.
+
+        A run in which no round committed a model (model_version still 0) FAILS instead: the
+        initial weights are untrained and must not be delivered as the final model."""
         now = self.clock()
+        if run.model_version == 0:
+            num_rounds = config.rounds.num_rounds
+            rounds = [self.state.get_round(run.run_id, r) for r in range(1, num_rounds + 1)]
+            self.state.update_run(
+                run.run_id,
+                EventRecord(
+                    "RUN_FAILED",
+                    now,
+                    run.run_id,
+                    payload={
+                        "reason_code": "no_successful_round",
+                        "round_failures": {str(r.round_id): r.failure_reason for r in rounds},
+                    },
+                ),
+                status=RunStatus.FAILED,
+                failure_reason="no_successful_round",
+                completed_at=now,
+            )
+            return Step.RUN_FAILED
         task = get_task(config.task.name)
         try:
             model_bytes = self.models.get(run.model_path)

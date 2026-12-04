@@ -23,12 +23,13 @@ and model stores. No real data is used.
 
 ## Findings for the team
 
-1. **A run with no successful round is `COMPLETED` and delivers the untrained model.** When
-   every update is rejected, all rounds are `FAILED` (`quorum_not_met`), but the run ends as
-   `COMPLETED` with `model_version` 0. Clients download the initial weights as the final model,
-   and verification passes, because the artifact is consistent with itself. A likely fix is to
-   mark a run `FAILED` when no round succeeded. The current behaviour is pinned by
-   `test_run_without_any_successful_round_still_delivers_the_untrained_model`.
+1. **Fixed: a run with no successful round is now `FAILED`.** It used to end as `COMPLETED`
+   with `model_version` 0 when every update was rejected and all rounds failed
+   (`quorum_not_met`), and clients downloaded the untrained initial weights as the final model.
+   The coordinator now marks such a run `FAILED` (`no_successful_round`, with each round's
+   failure reason in the `RUN_FAILED` event) and packages no final model, so the gateway answers
+   `404 no_final_model`. Checked by
+   `test_run_without_any_successful_round_fails_and_delivers_no_model`.
 2. **Any registered client can download any final model**, including one that did not take part
    in the run. This follows api-spec 3.7, but round models (`GET /model/{run_id}/{version}`)
    are limited to participants. To confirm that this is intended.
