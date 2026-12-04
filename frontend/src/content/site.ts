@@ -37,6 +37,16 @@ export const advisors = ["Prof. Mehmet Emre Gürsoy", "Prof. Barış Akgün"];
 // Weekly progress notes, newest first. Add one entry per week until the end of the semester.
 export const updates: { week: string; date: string; items: string[] }[] = [
   {
+    week: "Week 8",
+    date: "2026-12-04",
+    items: [
+      "Bank Marketing FedAvg/FedProx comparison re-run with all four clients and the corrected FedProx step; the label-skew analysis was rewritten.",
+      "Non-conforming bank TaskSpec variants added for the conformance demo, each rejected by the gateway checker and the conformance CLI.",
+      "Final model delivery tests added: formats, checksums, client verification, refused clients and unavailable runs.",
+      "Results page now shows label-skew results for both datasets.",
+    ],
+  },
+  {
     week: "Week 7",
     date: "2026-12-03",
     items: [

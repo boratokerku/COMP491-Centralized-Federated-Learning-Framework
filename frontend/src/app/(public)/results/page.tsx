@@ -44,8 +44,10 @@ const datasets: {
     title: "Bank Marketing (tabular)",
     about: "Predicts whether a customer says yes to a bank offer. About 11% of the rows are “yes”.",
     findings: [
-      "With IID clients, FedAvg and FedProx up to μ=0.01 are within 0.002 F1 of each other. μ=0.1 scores slightly lower.",
-      "Clients that train alone average a lower F1 than the federated runs with IID clients (0.45 against 0.51 to 0.52).",
+      "With IID clients, FedAvg and FedProx at every tested μ are within 0.002 F1 of each other (0.521 to 0.523).",
+      "Federated training with IID clients scores at least as high as the pooled-data baseline (0.52 against 0.51) and above clients that train alone (0.45).",
+      "With label-skewed clients, F1 falls from 0.52 to between 0.10 and 0.18, while ROC-AUC drops by only about 0.03. The global model becomes too cautious: it misses most “yes” customers (FedAvg recall 0.10), so accuracy stays near 0.89.",
+      "One client holds 73% of the training rows and almost no “yes” customers, so it dominates the weighted average. FedProx does not help here.",
     ],
     note: "Label-skew results for this dataset are not shown yet: they are being checked. The FedProx rows were run before a fix in how FedProx is applied; in a one-seed check, the fix changed tabular F1 by at most 0.02.",
   },
