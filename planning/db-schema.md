@@ -213,7 +213,7 @@ This inventory follows all database arrows in `diagrams/sequence/01_registration
 
 | Diagram action | Database operation |
 |---|---|
-| Coordinator opens a round | Read the `runs` row and eligible clients (`clients` + matching `conformance_reports`); `INSERT rounds` with state, input model version/path/checksum, deadline and quorum; `INSERT round_participants` for the seeded selection; write a `ROUND_OPENED` event. |
+| Coordinator opens a round | Read the `runs` row and eligible clients (`clients` + matching `conformance_reports`) whose `last_seen_at` is within `rounds.liveness_window_s` (a client that is down before the round starts is not selected); `INSERT rounds` with state, input model version/path/checksum, deadline and quorum; `INSERT round_participants` for the seeded selection; write a `ROUND_OPENED` event. |
 | Client polls for a task | Gateway reads active `rounds` and the client's `round_participants` row. Return no task if none is assigned. |
 | Client downloads the model | Gateway reads `runs`/`rounds` model version, path, checksum metadata; file storage serves the bytes. Update `clients.last_seen_at`; record transfer event/size/duration as available. |
 | Gateway validates upload | Read round state/deadline/model version, selected participant, and existing `updates` by `update_id` and `(run_id,round_id,client_id)`. |

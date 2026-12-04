@@ -45,6 +45,7 @@ class InMemoryTransport(Transport):
             return RegisterResponse(accepted=False, reason="protocol_version_mismatch")
         for run in self.state.running_runs():
             self.state.mark_eligible(run.manifest_version, [request.client_id])
+        self.coordinator.record_seen(request.client_id)
         return RegisterResponse(accepted=True)
 
     def poll_task(self, client_id: str) -> TaskAssignment | None:

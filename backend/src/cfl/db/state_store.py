@@ -173,8 +173,11 @@ class PostgresStateStore(StateStore):
             conn.execute(insert(t.events).values(**_event_values(event)))
         return self.get_run(run_id)
 
-    def eligible_clients(self, manifest_version: str) -> list[str]:
-        """Active clients whose latest conformance report for this manifest version passed."""
+    def eligible_clients(
+        self, manifest_version: str, seen_since: datetime | None = None
+    ) -> list[str]:
+        """Active clients whose latest conformance report for this manifest version passed,
+        optionally only those seen (clients.last_seen_at) at or after `seen_since`."""
         latest = (
             select(
                 t.conformance_reports.c.client_id,
@@ -191,8 +194,24 @@ class PostgresStateStore(StateStore):
             .where(latest.c.status == "PASSED", t.clients.c.status != "DISABLED")
             .order_by(t.clients.c.client_id)
         )
+        if seen_since is not None:
+            query = query.where(t.clients.c.last_seen_at >= seen_since)
         with self.engine.connect() as conn:
             return list(conn.execute(query).scalars())
+
+    def record_seen(self, client_id: str, at: datetime) -> None:
+        """The gateway also sets last_seen_at on every authenticated request; this covers the
+        coordinator's own view (simulation over PostgreSQL) and never moves the time back."""
+        last_seen = t.clients.c.last_seen_at
+        with self.engine.begin() as conn:
+            conn.execute(
+                update(t.clients)
+                .where(
+                    t.clients.c.client_id == client_id,
+                    last_seen.is_(None) | (last_seen < at),
+                )
+                .values(last_seen_at=at)
+            )
 
     # -- rounds ------------------------------------------------------------------------------
     @staticmethod

@@ -50,6 +50,9 @@ class RoundsSection(_Strict):
     client_fraction: float = Field(gt=0, le=1)
     min_participants: int = Field(ge=1)
     round_deadline_s: float = Field(gt=0)
+    # A round selects only eligible clients seen (task poll, upload, registration) within this
+    # many seconds; null turns the liveness check off. Clients poll every few seconds.
+    liveness_window_s: float | None = Field(default=30.0, gt=0)
     max_num_samples: int | None = Field(default=None, ge=1)  # per-client cap on reported samples
 
 

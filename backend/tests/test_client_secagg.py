@@ -185,6 +185,8 @@ def _start_run(
         EventRecord("RUN_STARTED", now, run_id=run_id),
     )
     state.mark_eligible("tiny@1.0.0", cids)
+    for cid in cids:  # registered just now: a liveness signal
+        coord.record_seen(cid)
     coord._aggregators[run_id] = Aggregator(
         strategy=FedAvg(),
         contract=contract,

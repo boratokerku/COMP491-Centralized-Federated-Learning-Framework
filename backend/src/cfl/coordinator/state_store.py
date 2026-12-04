@@ -150,8 +150,15 @@ class StateStore(ABC):
     def running_runs(self) -> list[RunRecord]: ...
 
     @abstractmethod
-    def eligible_clients(self, manifest_version: str) -> list[str]:
-        """Approved clients with a PASSED conformance report for this manifest version."""
+    def eligible_clients(
+        self, manifest_version: str, seen_since: datetime | None = None
+    ) -> list[str]:
+        """Approved clients with a PASSED conformance report for this manifest version.
+        With `seen_since`, only those whose last request was at or after that time."""
+
+    @abstractmethod
+    def record_seen(self, client_id: str, at: datetime) -> None:
+        """Liveness signal: the client made a request at `at` (clients.last_seen_at)."""
 
     @abstractmethod
     def create_round(
@@ -235,6 +242,7 @@ class InMemoryStateStore(StateStore):
         self._rounds: dict[tuple[str, int], RoundRecord] = {}
         self._participants: dict[tuple[str, int], dict[str, ParticipantRecord]] = {}
         self._eligible: dict[str, set[str]] = {}  # manifest_version -> client_ids
+        self._last_seen: dict[str, datetime] = {}
         self._updates: dict[str, StoredUpdate] = {}
         self._events: list[EventRecord] = []
         self._metrics: list[MetricRecord] = []
@@ -255,8 +263,20 @@ class InMemoryStateStore(StateStore):
     def running_runs(self) -> list[RunRecord]:
         return [r for r in self._runs.values() if r.status is RunStatus.RUNNING]
 
-    def eligible_clients(self, manifest_version: str) -> list[str]:
-        return sorted(self._eligible.get(manifest_version, set()))
+    def eligible_clients(
+        self, manifest_version: str, seen_since: datetime | None = None
+    ) -> list[str]:
+        eligible = self._eligible.get(manifest_version, set())
+        if seen_since is not None:
+            eligible = {
+                c for c in eligible if c in self._last_seen and self._last_seen[c] >= seen_since
+            }
+        return sorted(eligible)
+
+    def record_seen(self, client_id: str, at: datetime) -> None:
+        previous = self._last_seen.get(client_id)
+        if previous is None or at > previous:
+            self._last_seen[client_id] = at
 
     def create_round(
         self, round_: RoundRecord, participants: list[ParticipantRecord], event: EventRecord

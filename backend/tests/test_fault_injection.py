@@ -7,7 +7,8 @@ Every test checks that the run ends as the round rules say, without stopping, an
 event and its reason are logged.
 
     slow client                      test_slow_client_is_dropped_and_its_late_update_rejected
-    dropout before a round           test_client_offline_before_round_is_dropped_at_deadline
+    dropout before a round           test_client_offline_before_round_is_not_selected
+                                     test_round_waits_while_too_few_clients_are_live
     dropout during a round           test_client_dropping_out_during_round_is_dropped_at_deadline
     too few clients (quorum)         test_round_fails_without_quorum_and_run_continues
     temporary connection failure     test_temporary_upload_failure_is_retried_once_counted
@@ -43,6 +44,7 @@ from cfl.tasks.text.spec import SmsTaskSpec
 
 CLIENTS = [f"client_{i}" for i in range(4)]
 DEADLINE_S = 60
+LIVENESS_S = 30
 
 HAM = ["see you at lunch", "ok call me later", "running late sorry", "thanks for dinner"]
 SPAM = ["free prize call now", "win cash text claim", "urgent you won a reward"]
@@ -71,7 +73,9 @@ def repo_root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _config(num_rounds: int = 2, min_participants: int = 3) -> RunConfig:
+def _config(
+    num_rounds: int = 2, min_participants: int = 3, liveness_window_s: float | None = LIVENESS_S
+) -> RunConfig:
     return RunConfig.model_validate(
         {
             "run": {"name": "fault-injection", "seed": 42, "mode": "simulation"},
@@ -82,6 +86,7 @@ def _config(num_rounds: int = 2, min_participants: int = 3) -> RunConfig:
                 "client_fraction": 1.0,
                 "min_participants": min_participants,
                 "round_deadline_s": DEADLINE_S,
+                "liveness_window_s": liveness_window_s,
                 "max_num_samples": 100,
             },
             "client": {"local_epochs": 1, "batch_size": 8, "learning_rate": 0.01},
@@ -215,18 +220,63 @@ def test_slow_client_is_dropped_and_its_late_update_rejected(federation):
     assert fed.verified_final() == set(CLIENTS)
 
 
-def test_client_offline_before_round_is_dropped_at_deadline(federation):
-    """The coordinator has no liveness signal: a site that is down when the round opens is
-    still selected (eligibility comes from registration and conformance), never fetches the
-    task, and is marked a dropout at the deadline; the round proceeds without it."""
-    fed = federation
-    fed.faults.offline.add("client_2")
-    _open_first_round(fed)
+def _go_offline_before_round(fed: Federation, *clients: str) -> None:
+    """The sites go down after registering; the others keep polling while the liveness
+    window passes, so only the sites that went down are stale when the round opens."""
+    fed.faults.offline.update(clients)
+    fed.clock.advance(LIVENESS_S + 1)
     fed.clients_step()
+
+
+def test_client_offline_before_round_is_not_selected(federation):
+    """Proposal T4.6: a site that is down before the round starts is not selected (it has not
+    polled within the liveness window) and the round proceeds with the remaining clients,
+    without waiting for the deadline."""
+    fed = federation
+    _go_offline_before_round(fed, "client_2")
+    _open_first_round(fed)
+    assert "client_2" not in fed.statuses(1)
+    opened = fed.events("ROUND_OPENED")[0].payload
+    assert (opened["eligible"], opened["live"], opened["not_seen"]) == (4, 3, ["client_2"])
+
+    fed.clients_step()
+    assert fed.step() is Step.DONE  # all selected clients answered; no deadline wait
+    assert fed.round(1).output_model_version == 1
+    assert not fed.events("CLIENT_DROPOUT")
+    assert fed.transport.upload_attempts["client_2"] == 0
+
+    fed.faults.offline.clear()  # back online: once it polls again it is selected in round 2
+    fed.client_step("client_2")
+    assert fed.run_to_end() is RunStatus.COMPLETED
+    assert fed.statuses(2)["client_2"] is ParticipantStatus.UPDATE_ACCEPTED
+
+
+def test_round_waits_while_too_few_clients_are_live(federation):
+    fed = federation
+    _go_offline_before_round(fed, "client_0", "client_1")  # 2 live, min_participants 3
+    assert fed.step() is Step.WAITING_FOR_CLIENTS
+    assert fed.state.latest_round(fed.run_id) is None
+
+    fed.faults.offline.discard("client_1")
+    fed.clients_step()
+    _open_first_round(fed)
+    assert sorted(fed.statuses(1)) == ["client_1", "client_2", "client_3"]
+
+
+def test_without_liveness_window_offline_client_is_dropped_at_deadline(
+    repo_root: Path, tmp_path: Path
+):
+    """liveness_window_s: null turns the check off: selection uses eligibility only, so a
+    site that is down is still selected and only dropped at the deadline."""
+    fed = Federation(repo_root, tmp_path, _config(liveness_window_s=None))
+    _go_offline_before_round(fed, "client_2")
+    _open_first_round(fed)
+    assert "client_2" in fed.statuses(1)
+    fed.clients_step()
+    assert fed.step() is Step.COLLECTING  # waits for client_2
 
     assert _pass_deadline(fed) is Step.DONE
     assert fed.statuses(1)["client_2"] is ParticipantStatus.DROPOUT
-    assert fed.round(1).output_model_version == 1
     assert fed.transport.upload_attempts["client_2"] == 0  # it never trained
 
 

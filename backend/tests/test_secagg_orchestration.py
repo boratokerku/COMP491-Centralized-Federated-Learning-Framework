@@ -334,6 +334,8 @@ def _start_tiny_run(
     )
     state.create_run(run, EventRecord("RUN_STARTED", now, run_id=run_id))
     state.mark_eligible("tiny@1.0.0", clients)
+    for cid in clients:  # registered just now: a liveness signal
+        coord.record_seen(cid)
     _patch_lightweight_aggregator(coord, run_id)
     return run_id
 
@@ -464,7 +466,10 @@ class TestCoordinatorSecAggLifecycle:
             assert not models.exists(f"{run_id}/round_1/secagg/key_{cid}.json")
             assert not models.exists(f"{run_id}/round_1/secagg/unmask_{cid}.json")
 
-        # 4) Round 2: dynamic trust weights downweight c4 (who dropped out in round 1)
+        # 4) Round 2: dynamic trust weights downweight c4 (who dropped out in round 1). Every
+        # site polls for a task before the round opens, so c4 is live and selected again.
+        for cid in clients:
+            assert coord.active_task(cid) is None
         assert coord.step(run_id) is Step.OPENED
         t_c1 = coord.task_for("c1", run_id)
         t_c4 = coord.task_for("c4", run_id)

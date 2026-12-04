@@ -52,6 +52,7 @@ class UpdateIntake:
 
     def submit(self, meta: UpdateMetadata, weights: bytes) -> UpdateAck:
         now = self.clock()
+        self.state.record_seen(meta.client_id, now)  # a client mid-round does not poll
         try:
             uuid.UUID(meta.update_id)
         except ValueError:

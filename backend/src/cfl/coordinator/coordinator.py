@@ -251,6 +251,9 @@ class Coordinator:
         )
         return run
 
+    def record_seen(self, client_id: str) -> None:
+        self.state.record_seen(client_id, self.clock())
+
     def open_round(self, run_id: str) -> RoundRecord | None:
         """Open the next round of a running run and move it to COLLECTING.
 
@@ -269,18 +272,26 @@ class Coordinator:
         if round_id > config.rounds.num_rounds:
             return None
 
+        now = self.clock()
         eligible = self.state.eligible_clients(run.manifest_version)
-        if len(eligible) < config.rounds.min_participants:
+        window = config.rounds.liveness_window_s
+        live = (
+            eligible
+            if window is None
+            else self.state.eligible_clients(
+                run.manifest_version, seen_since=now - timedelta(seconds=window)
+            )
+        )
+        if len(live) < config.rounds.min_participants:
             return None
         selected = select_clients(
-            eligible,
+            live,
             config.rounds.client_fraction,
             config.rounds.min_participants,
             run.seed,
             round_id,
         )
 
-        now = self.clock()
         privacy_payload: dict[str, object] = {}
         if config.privacy.enabled:
             sigma_t = calibrate_noise_std(config.privacy.base_noise_std, len(selected))
@@ -334,6 +345,8 @@ class Coordinator:
                 payload={
                     "selected": selected,
                     "eligible": len(eligible),
+                    "live": len(live),
+                    "not_seen": sorted(set(eligible) - set(live)),
                     "input_model_version": run.model_version,
                     "deadline_at": round_.deadline_at.isoformat(),
                     **privacy_payload,
@@ -409,6 +422,7 @@ class Coordinator:
     def _require_secagg_round(
         self, run_id: str, round_id: int, client_id: str
     ) -> tuple[RunRecord, RoundRecord, RoundPrivacyParams]:
+        self.record_seen(client_id)  # SecAgg key and unmask requests are liveness signals too
         run = self.state.get_run(run_id)
         config = RunConfig.model_validate(run.config)
         if not (config.privacy.enabled and config.privacy.secagg_enabled):
@@ -595,7 +609,9 @@ class Coordinator:
         return None
 
     def active_task(self, client_id: str) -> TaskAssignment | None:
-        """`GET /task` without a run id: the client's task in whichever run is running."""
+        """`GET /task` without a run id: the client's task in whichever run is running.
+        Every poll is the client's liveness signal for round selection."""
+        self.record_seen(client_id)
         for run in self.state.running_runs():
             task = self.task_for(client_id, run.run_id)
             if task is not None:
