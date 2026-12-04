@@ -1,0 +1,38 @@
+# Run config for a distributed FedAvg with the privacy extension demo on the text dataset: short rounds, quorum of 2 so a dropout does not fail the round.
+# Validated by cfl.coordinator.config.RunConfig; unknown keys are rejected.
+run:
+  name: demo-text-fedavg-privacy
+  seed: 42
+  mode: distributed         # simulation | distributed
+
+task:
+  name: text                # tabular | text
+  data_dir: data/text       # relative to the repository root; raw data is never committed
+  num_clients: 4
+  partition: iid
+
+strategy:
+  name: fedavg              # fedavg | fedprox
+  # mu: 0.01                # required for fedprox, not allowed for fedavg
+
+rounds:
+  num_rounds: 10
+  client_fraction: 1.0      # random subset of eligible clients per round (seeded)
+  min_participants: 2
+  round_deadline_s: 90 
+  max_num_samples: 2000     # reject updates that report more samples than any client holds
+
+client:
+  local_epochs: 1
+  batch_size: 64
+  learning_rate: 0.01
+  class_weights: [1.0, 5.0] # provisional candidate from the 3-seed SMS tuning screen
+
+# Privacy extension ("with security"): L2 clipping, client-count-aware local DP, pairwise SecAgg+
+# masking and dynamic trust weights. Same settings as configs/sim_*_privacy.yaml.
+privacy:
+  enabled: true
+  clip_norm: 2.0
+  base_noise_std: 0.005
+  secagg_enabled: true
+  min_recovery_ratio: 0.67  # Shamir threshold k = ceil(0.67 * selected): 3 of 4 sites must stay

@@ -522,6 +522,40 @@ class TestCoordinatorSecAggLifecycle:
         for cid in clients:
             assert not models.exists(f"{run_id}/round_1/{cid}.safetensors")
 
+    def test_closed_round_ends_sessions_still_waiting_on_it(self):
+        """Regression (demo run b1f9cc6c): a site that never sent its keys left its peers waiting
+        for them forever, and a site that polled the unmask status after the round had been
+        aggregated (its unmask state deleted) was told "not ready" forever. Every later round then
+        failed with quorum_not_met. A closed round must answer with an error, which ends the
+        client's SecAgg+ session so it polls for the next round."""
+        clock = _ManualClock()
+        coord, state, _, _ = _make_coordinator(clock)
+        clients = ["c1", "c2", "c3", "c4"]
+        cfg = _secagg_config(num_clients=4, min_participants=3, num_rounds=2)
+        run_id = _start_tiny_run(coord, state, cfg, clients)
+        assert coord.step(run_id) is Step.OPENED
+
+        for cid in ("c1", "c2", "c3"):  # c4 never sends its keys
+            coord.submit_round_keys(
+                RoundKeySubmit(
+                    run_id=run_id,
+                    round_id=1,
+                    client_id=cid,
+                    public_key_hex=KeyPair.generate().public_bytes.hex(),
+                )
+            )
+        assert coord.get_round_keys(run_id, 1, "c1").ready is False  # waiting for c4
+        assert coord.get_unmask_status(run_id, 1, "c1").ready is False
+
+        clock.advance(61)  # deadline: no uploads, the round fails
+        assert coord.step(run_id) is Step.FAILED
+        assert state.get_round(run_id, 1).state is RoundState.FAILED
+
+        with pytest.raises(ValueError, match="key exchange is closed"):
+            coord.get_round_keys(run_id, 1, "c1")
+        with pytest.raises(ValueError, match="unmasking is over"):
+            coord.get_unmask_status(run_id, 1, "c2")
+
 
 # ========================== 3. Gateway SecAgg+ HTTP Endpoints ==========================
 

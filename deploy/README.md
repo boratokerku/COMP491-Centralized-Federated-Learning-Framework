@@ -50,7 +50,40 @@ docker compose -f deploy/docker-compose.yml run --rm coordinator \
 docker compose -f deploy/docker-compose.yml logs -f coordinator
 ```
 
-`configs/demo_*.yaml` are short distributed runs for demonstrations; `configs/sim_*.yaml` are for `run_simulation.py`.
+`configs/demo_*.yaml` are short distributed runs for demonstrations; `configs/sim_*.yaml` are for `run_simulation.py`. For each dataset (`tabular`, `text`) there are four: `demo_<task>.yaml` (FedAvg), `demo_<task>_fedprox.yaml` (FedProx, mu 0.01), and `demo_<task>_fedavg_privacy.yaml` / `demo_<task>_fedprox_privacy.yaml` with the privacy extension (clipping, local DP, SecAgg+, dynamic trust).
+
+### Demo panel (one click, one machine)
+
+For a presentation, a local page runs all of the above and the client sites on this machine:
+
+```bash
+backend/.venv/bin/python deploy/demo/panel.py     # opens http://127.0.0.1:8765
+```
+
+**Demo'yu başlat** starts the stack, exports Caddy's CA, waits for the gateway, approves the
+sites once (tokens in `~/cfl-demo/<site>/token.txt`, override with `CFL_DEMO_DIR`), starts one
+`cfl-client run` per site and starts a run of the chosen `configs/demo_*.yaml`. The page shows
+the rounds and each round's participants, when each site was last seen, and every process's log.
+**Çökert** sends Ctrl+C to one site to show a dropout; **Başlat** brings it back. The panel
+listens on 127.0.0.1 only and accepts commands only with the `X-CFL-Panel` header, so other web
+pages open in the browser cannot drive it. After `docker compose down -v` the stored tokens are
+invalid: delete `~/cfl-demo` so the panel approves the sites again.
+
+**Karşılaştırma setini çalıştır** (website: *Run comparison set*) runs every `demo_<task>*.yaml`
+of the chosen dataset one after another on the same sites, seed and partitions: FedAvg and
+FedProx, each with `privacy.enabled` off and on. The website's **Compare** tab (`/app/compare`)
+shows those runs side by side: final and best global metrics, the per-round curve of a chosen
+metric against the centralized and local-only baselines from `results/comparison/`, round time
+and upload bytes, and an "Effect of security" table that pairs runs differing only in the
+security flag.
+
+The website's internal area has the same controls in the **Demo control** tab (`/app/demo`):
+its route `/api/demo-panel/*` checks the session and forwards a fixed list of commands to the
+panel at `DEMO_PANEL_URL` (`http://host.docker.internal:8765` in the compose file). Start the
+panel with `--no-browser` and present from the website. Docker Desktop (macOS, Windows) reaches a
+panel bound to 127.0.0.1; on Linux, `host.docker.internal` is the bridge address, so the tab
+reports the panel as not running there. On a cloud VM no panel runs and the tab says so.
+**Clear logs** empties the panel's log buffer (for example between two runs of a presentation).
 
 ## Client sites
 

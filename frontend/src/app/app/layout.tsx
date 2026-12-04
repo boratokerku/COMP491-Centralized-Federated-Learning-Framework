@@ -14,6 +14,8 @@ const tabs = [
   { href: "/app/logs", label: "Event log" },
   { href: "/app/clients", label: "Clients" },
   { href: "/app/reports", label: "Reports" },
+  { href: "/app/compare", label: "Compare" },
+  { href: "/app/demo", label: "Demo control" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {

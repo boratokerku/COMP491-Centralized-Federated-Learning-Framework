@@ -462,15 +462,27 @@ class Coordinator:
         )
 
     def get_round_keys(self, run_id: str, round_id: int, client_id: str) -> RoundKeysResponse:
-        """Return peer public keys and incoming encrypted shares for a selected client."""
-        _, _, params = self._require_secagg_round(run_id, round_id, client_id)
+        """Return peer public keys and incoming encrypted shares for a selected client.
+
+        Once the round has left COLLECTING the key exchange is over: a client still waiting for
+        a peer's keys (a peer that never sent them) is told so (409) and ends its session, instead
+        of waiting for keys that will never come and missing the following rounds."""
+        _, round_, params = self._require_secagg_round(run_id, round_id, client_id)
+        if round_.state is not RoundState.COLLECTING:
+            raise ValueError(f"round {round_id} is {round_.state}; its key exchange is closed")
         return self.secagg.keys_response_for(
             run_id, round_id, client_id, params.selected, params.secagg_threshold
         )
 
     def get_unmask_status(self, run_id: str, round_id: int, client_id: str) -> UnmaskStatusResponse:
-        """Tell a selected client whether unmasking has started and who survived/dropped."""
-        self._require_secagg_round(run_id, round_id, client_id)
+        """Tell a selected client whether unmasking has started and who survived/dropped.
+
+        A round that already closed (for example aggregated as soon as the threshold of shares
+        arrived, which also deletes its unmask state) answers 409 instead of "not ready", so a
+        survivor that polls late ends its session and takes part in the next round."""
+        _, round_, _ = self._require_secagg_round(run_id, round_id, client_id)
+        if is_terminal(round_.state):
+            raise ValueError(f"round {round_id} is {round_.state}; unmasking is over")
         unmask = self.secagg.load_unmask_state(run_id, round_id)
         if unmask is None:
             return UnmaskStatusResponse(run_id=run_id, round_id=round_id, ready=False)

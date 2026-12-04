@@ -341,3 +341,86 @@ export async function roundMetricSeries(runId: string, names: string[]) {
     [runId, names],
   );
 }
+
+// -- run comparison (/app/compare) ---------------------------------------------------------------
+
+export type CompareRun = {
+  run_id: string;
+  name: string;
+  status: string;
+  strategy: string;
+  task_name: string;
+  created_at: Date;
+  model_version: number;
+  mu: number | null;
+  secure: boolean;
+  secagg: boolean;
+  num_rounds: number;
+  rounds_done: number;
+  rounds_failed: number;
+  dropouts: number;
+  total_bytes: number | null;
+  avg_round_ms: number | null;
+  avg_train_ms: number | null;
+  wall_s: number | null;
+};
+
+const COMPARE_COLUMNS = `r.run_id, r.name, r.status, r.strategy, r.task_name, r.created_at, r.model_version,
+  (r.config->'strategy'->>'mu')::float8 AS mu,
+  coalesce((r.config->'privacy'->>'enabled')::boolean, false) AS secure,
+  coalesce((r.config->'privacy'->>'secagg_enabled')::boolean, false) AS secagg,
+  (r.config->'rounds'->>'num_rounds')::int AS num_rounds,
+  (SELECT count(*) FROM rounds ro WHERE ro.run_id = r.run_id AND ro.state = 'DONE')::int AS rounds_done,
+  (SELECT count(*) FROM rounds ro WHERE ro.run_id = r.run_id AND ro.state = 'FAILED')::int AS rounds_failed,
+  (SELECT count(*) FROM round_participants p
+    WHERE p.run_id = r.run_id AND p.status = 'DROPOUT')::int AS dropouts,
+  (SELECT sum(value) FROM metrics m
+    WHERE m.run_id = r.run_id AND m.metric_name = 'message_bytes')::float8 AS total_bytes,
+  (SELECT avg(value) FROM metrics m WHERE m.run_id = r.run_id AND m.client_id IS NULL
+    AND m.metric_name = 'round_duration_ms')::float8 AS avg_round_ms,
+  (SELECT avg(value) FROM metrics m
+    WHERE m.run_id = r.run_id AND m.metric_name = 'client_train_ms')::float8 AS avg_train_ms,
+  EXTRACT(epoch FROM (r.completed_at - r.started_at))::float8 AS wall_s`;
+
+/** Recent runs with the facts needed to pick runs to compare. */
+export async function compareCandidates(limit = 40): Promise<CompareRun[]> {
+  return query<CompareRun>(
+    `SELECT ${COMPARE_COLUMNS} FROM runs r ORDER BY r.created_at DESC LIMIT $1`,
+    [limit],
+  );
+}
+
+export async function compareRuns(runIds: string[]): Promise<CompareRun[]> {
+  const ids = runIds.filter(isUuid);
+  if (!ids.length) return [];
+  return query<CompareRun>(
+    `SELECT ${COMPARE_COLUMNS} FROM runs r WHERE r.run_id = ANY($1::uuid[]) ORDER BY r.created_at`,
+    [ids],
+  );
+}
+
+/** Global (server-side) metrics per round for several runs. */
+export async function compareSeries(runIds: string[], names: string[]) {
+  const ids = runIds.filter(isUuid);
+  if (!ids.length) return [];
+  return query<{ run_id: string; round_id: number; metric_name: string; value: number }>(
+    `SELECT run_id, round_id, metric_name, value FROM metrics
+     WHERE run_id = ANY($1::uuid[]) AND client_id IS NULL AND message_type IS NULL
+       AND round_id IS NOT NULL AND metric_name = ANY($2)
+     ORDER BY run_id, round_id`,
+    [ids, names],
+  );
+}
+
+/** Bytes of the model updates the clients uploaded, per round. */
+export async function compareUploadBytes(runIds: string[]) {
+  const ids = runIds.filter(isUuid);
+  if (!ids.length) return [];
+  return query<{ run_id: string; round_id: number; value: number }>(
+    `SELECT run_id, round_id, sum(value)::float8 AS value FROM metrics
+     WHERE run_id = ANY($1::uuid[]) AND metric_name = 'message_bytes'
+       AND message_type = 'update_upload' AND round_id IS NOT NULL
+     GROUP BY run_id, round_id ORDER BY run_id, round_id`,
+    [ids],
+  );
+}

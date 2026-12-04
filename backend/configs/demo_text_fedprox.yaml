@@ -1,0 +1,29 @@
+# Run config for a distributed FedProx demo on the text dataset: short rounds, quorum of 2 so a dropout does not fail the round.
+# Validated by cfl.coordinator.config.RunConfig; unknown keys are rejected.
+run:
+  name: demo-text-fedprox
+  seed: 42
+  mode: distributed         # simulation | distributed
+
+task:
+  name: text                # tabular | text
+  data_dir: data/text       # relative to the repository root; raw data is never committed
+  num_clients: 4
+  partition: iid
+
+strategy:
+  name: fedprox             # fedavg | fedprox
+  mu: 0.01                  # proximal term; 0.01 as in planning/data.md and the simulation configs
+
+rounds:
+  num_rounds: 10
+  client_fraction: 1.0      # random subset of eligible clients per round (seeded)
+  min_participants: 2
+  round_deadline_s: 90 
+  max_num_samples: 2000     # reject updates that report more samples than any client holds
+
+client:
+  local_epochs: 1
+  batch_size: 64
+  learning_rate: 0.01
+  class_weights: [1.0, 5.0] # provisional candidate from the 3-seed SMS tuning screen

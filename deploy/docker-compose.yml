@@ -92,6 +92,11 @@ services:
       # Internal-area login (frontend/README.md). Without both, the login form stays disabled.
       SESSION_SECRET: ${CFL_WEB_SESSION_SECRET:-}
       WEB_USERS: ${CFL_WEB_USERS:-}
+      # "Demo control" tab: deploy/demo/panel.py on the host (127.0.0.1:8765). Docker Desktop
+      # routes host.docker.internal to the host; extra_hosts does the same on Linux.
+      DEMO_PANEL_URL: http://host.docker.internal:8765
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - models:/models:ro
     depends_on:

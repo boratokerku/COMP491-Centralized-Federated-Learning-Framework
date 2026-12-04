@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFL Demo Paneli</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1b1f24; --muted: #667085; --line: #e3e6ea;
+    --accent: #2457d6; --accent-text: #ffffff;
+    --ok: #1f8a4c; --ok-bg: #e3f4ea; --info: #2457d6; --info-bg: #e5ecfb;
+    --bad: #c8382e; --bad-bg: #fbe7e5; --warn: #b26a00; --warn-bg: #fdf0dc;
+    --idle: #8a919c; --idle-bg: #eef0f2; --log-bg: #11151b; --log-text: #d7dde5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151a; --card: #1b2027; --text: #e7eaee; --muted: #9aa3ae; --line: #2c333c;
+      --accent: #5b8cff; --accent-text: #0b0e12;
+      --ok: #5fd08f; --ok-bg: #1c3527; --info: #7fa6ff; --info-bg: #1e2a44;
+      --bad: #ff7b70; --bad-bg: #3d1f1d; --warn: #f0b354; --warn-bg: #3a2c15;
+      --idle: #8a919c; --idle-bg: #262c34; --log-bg: #0b0e12; --log-text: #cfd6df;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+           padding: 16px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 22px; margin: 0 auto 0 0; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+       margin: 0 0 12px; }
+  main { padding: 20px 24px; display: grid; gap: 20px; max-width: 1500px; margin: 0 auto; }
+  .row { display: grid; gap: 20px; grid-template-columns: 1fr 1.4fr; }
+  @media (max-width: 900px) { .row { grid-template-columns: 1fr; } main, header { padding: 16px; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  select, button { font: inherit; border-radius: 8px; border: 1px solid var(--line);
+                   background: var(--card); color: var(--text); padding: 8px 12px; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+                   font-weight: 600; font-size: 18px; padding: 10px 22px; }
+  button.danger { color: var(--bad); border-color: var(--bad); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+          padding: 3px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .ok { color: var(--ok); background: var(--ok-bg); }
+  .info { color: var(--info); background: var(--info-bg); }
+  .bad { color: var(--bad); background: var(--bad-bg); }
+  .warn { color: var(--warn); background: var(--warn-bg); }
+  .idle { color: var(--idle); background: var(--idle-bg); }
+  .muted { color: var(--muted); }
+  .services { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin-bottom: 14px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .bar { height: 10px; border-radius: 99px; background: var(--idle-bg); overflow: hidden; margin: 6px 0 14px; }
+  .bar span { display: block; height: 100%; background: var(--ok); transition: width .4s; }
+  .sites { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .site { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; }
+  .site .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .site b { font-size: 18px; }
+  .site .last { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted);
+                min-height: 34px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td .pill { margin: 0 4px 4px 0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .tabs button { padding: 4px 10px; font-size: 14px; }
+  .tabs button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  #log { background: var(--log-bg); color: var(--log-text); border-radius: 10px; padding: 12px;
+         height: 340px; overflow: auto; font: 12.5px/1.5 ui-monospace, Menlo, monospace;
+         white-space: pre-wrap; overflow-wrap: anywhere; }
+  #log .src { color: #7fa6ff; }
+  #log .err { color: #ff8a80; }
+  .error { margin-top: 10px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>CFL Demo Paneli</h1>
+  <label class="muted" for="config">Config</label>
+  <select id="config"></select>
+  <button class="primary" id="demo">▶ Demo'yu başlat</button>
+  <button id="compareset">Karşılaştırma setini çalıştır</button>
+  <span id="job" class="pill idle">hazır</span>
+</header>
+
+<main>
+  <div class="row">
+    <section class="card">
+      <h2>Sunucu</h2>
+      <div class="services" id="services"><span class="muted">yükleniyor…</span></div>
+      <div class="actions">
+        <button id="up">Başlat</button>
+        <button id="build">Yeniden build et</button>
+        <a id="weblink" target="_blank" rel="noopener"><button>Dashboard ↗</button></a>
+      </div>
+      <p class="muted" id="urls"></p>
+    </section>
+
+    <section class="card">
+      <h2>Run</h2>
+      <div class="kv" id="runinfo"><div>Durum</div><div class="muted">henüz run yok</div></div>
+      <div class="bar"><span id="progress" style="width:0%"></span></div>
+      <div class="actions">
+        <button id="newrun">Yeni run başlat</button>
+        <button id="report" disabled>Rapor üret</button>
+        <button id="stopall" class="danger">Bankaları durdur</button>
+      </div>
+      <div id="joberror" class="error"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Bankalar <span class="muted" style="text-transform:none;letter-spacing:0">— "Çökert" Ctrl+C gönderir; son 30 sn içinde görülmeyen banka bir sonraki round'a seçilmez</span></h2>
+    <div class="sites" id="sites"></div>
+  </section>
+
+  <section class="card">
+    <h2>Round'lar</h2>
+    <table>
+      <thead><tr><th style="width:70px">Round</th><th style="width:150px">Durum</th><th>Katılımcılar</th></tr></thead>
+      <tbody id="rounds"><tr><td colspan="3" class="muted">—</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Loglar</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let info = null, status = null, after = 0, logFilter = "hepsi";
+const logLines = [];
+
+const ROUND_STATE = {
+  OPEN: ["açıldı", "info"], COLLECTING: ["toplanıyor", "info"], AGGREGATING: ["birleştiriliyor", "warn"],
+  DONE: ["tamamlandı", "ok"], FAILED: ["başarısız", "bad"],
+};
+const PART = {
+  SELECTED: ["bekleniyor", "info"], UPDATE_ACCEPTED: ["update kabul", "ok"],
+  DROPOUT: ["dropout", "bad"], REJECTED: ["reddedildi", "warn"],
+};
+const RUN_STATE = { RUNNING: ["çalışıyor", "info"], COMPLETED: ["tamamlandı", "ok"], FAILED: ["başarısız", "bad"], ABORTED: ["durduruldu", "bad"] };
+
+function pill(text, cls) { const s = document.createElement("span"); s.className = "pill " + cls; s.textContent = text; return s; }
+function config() { return info.configs.find((c) => c.name === $("config").value); }
+function sites() { const c = config(); const p = c.task === "text" ? "sms" : "bank"; return [...Array(c.num_clients).keys()].map((i) => `${p}-${i}`); }
+
+async function post(path) {
+  const r = await fetch(path, { method: "POST", headers: { "X-CFL-Panel": "1" } });
+  if (!r.ok) { const body = await r.json().catch(() => ({})); alert(body.detail || r.statusText); }
+}
+
+async function loadInfo() {
+  info = await (await fetch("/api/info")).json();
+  const sel = $("config");
+  for (const c of info.configs) {
+    const o = document.createElement("option");
+    o.value = c.name;
+    const strategy = c.strategy === "fedprox" ? `FedProx (μ=${c.mu})` : "FedAvg";
+    o.textContent = `${c.task === "text" ? "Text (SMS)" : "Tabular (banka)"} · ${strategy} · ${c.secure ? "güvenlik açık (DP + SecAgg+)" : "güvenlik kapalı"} · ${c.rounds.num_rounds} round`;
+    sel.appendChild(o);
+  }
+  $("weblink").href = info.web_url + "/app/dashboards";
+  $("urls").textContent = `Gateway: ${info.gateway_url} · Site: ${info.web_url} · Dosyalar: ${info.demo_dir}`;
+  renderTabs();
+}
+
+function renderServer() {
+  const box = $("services"); box.replaceChildren();
+  if (!status.server.length) { box.appendChild(pill("çalışmıyor", "bad")); return; }
+  for (const s of status.server) {
+    box.appendChild(pill(`${s.service}: ${s.state}`, s.state === "running" ? "ok" : "bad"));
+  }
+}
+
+function renderJob() {
+  const j = status.job, el = $("job");
+  const busy = !j.done;
+  el.className = "pill " + (busy ? "warn" : j.error ? "bad" : j.name ? "ok" : "idle");
+  el.textContent = busy ? `${j.name}: ${j.step}…` : j.error ? "hata" : j.name ? `${j.name}: bitti` : "hazır";
+  $("joberror").replaceChildren(...(j.error && j.done ? [pill(j.error, "bad")] : []));
+  for (const id of ["demo", "compareset", "up", "build", "newrun"]) $(id).disabled = busy;
+}
+
+function renderRun() {
+  const run = status.db && status.db.run;
+  const box = $("runinfo"); box.replaceChildren();
+  const add = (k, v) => { const a = document.createElement("div"); a.textContent = k; const b = document.createElement("div"); typeof v === "string" ? b.textContent = v : b.appendChild(v); box.append(a, b); };
+  if (!run) { add("Durum", "henüz run yok"); $("report").disabled = true; $("progress").style.width = "0%"; return; }
+  const [t, c] = RUN_STATE[run.status] || [run.status, "idle"];
+  add("Run", `${run.name} (${run.run_id.slice(0, 8)})`);
+  add("Durum", pill(t, c));
+  if (run.failure_reason) add("Sebep", run.failure_reason);
+  const rounds = status.db.rounds || [];
+  const done = rounds.filter((r) => r.state === "DONE").length;
+  add("Round", `${rounds.length} / ${run.num_rounds} açıldı · ${done} başarılı`);
+  add("Global model", `v${run.model_version}`);
+  $("progress").style.width = `${Math.min(100, (100 * rounds.filter((r) => r.state === "DONE" || r.state === "FAILED").length) / run.num_rounds)}%`;
+  $("report").disabled = run.status !== "COMPLETED" || !status.job.done;
+}
+
+function renderSites() {
+  const box = $("sites"); box.replaceChildren();
+  const seen = Object.fromEntries(((status.db && status.db.clients) || []).map((c) => [c.id, c]));
+  sites().forEach((id, i) => {
+    const p = status.procs[id];
+    const running = p && p.running;
+    const card = document.createElement("div"); card.className = "site";
+    const top = document.createElement("div"); top.className = "top";
+    const name = document.createElement("b"); name.textContent = id;
+    top.append(name, pill(running ? "çalışıyor" : p ? "durdu" : "başlamadı", running ? "ok" : p ? "bad" : "idle"));
+    const s = seen[id];
+    const live = document.createElement("div");
+    if (s && s.seen_s !== null) {
+      const sec = Math.max(0, Math.round(s.seen_s));
+      live.append(pill(sec <= 30 ? "canlı" : "görülmüyor", sec <= 30 ? "ok" : "warn"));
+      live.append(document.createTextNode(` son görülme ${sec} sn önce`));
+    } else { live.className = "muted"; live.textContent = "sunucuda henüz görülmedi"; }
+    const last = document.createElement("div"); last.className = "last"; last.textContent = (p && p.last) || "—";
+    const actions = document.createElement("div"); actions.className = "actions";
+    const start = document.createElement("button"); start.textContent = "Başlat"; start.disabled = !!running;
+    start.onclick = () => post(`/api/clients/${config().name}/${i}/start`);
+    const crash = document.createElement("button"); crash.textContent = "Çökert"; crash.className = "danger"; crash.disabled = !running;
+    crash.onclick = () => post(`/api/clients/${config().name}/${i}/stop`);
+    actions.append(start, crash);
+    card.append(top, live, last, actions);
+    box.appendChild(card);
+  });
+}
+
+function renderRounds() {
+  const body = $("rounds"); body.replaceChildren();
+  const rounds = (status.db && status.db.rounds) || [];
+  if (!rounds.length) { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 3; td.className = "muted"; td.textContent = "—"; tr.appendChild(td); body.appendChild(tr); return; }
+  // Sites of this run: every site that was selected in any of its rounds.
+  const runSites = [...new Set(rounds.flatMap((r) => r.participants.map((p) => p.id)))].sort();
+  for (const r of [...rounds].reverse()) {
+    const tr = document.createElement("tr");
+    const a = document.createElement("td"); a.textContent = r.round_id;
+    const b = document.createElement("td"); const [t, c] = ROUND_STATE[r.state] || [r.state, "idle"]; b.appendChild(pill(t, c));
+    if (r.failure_reason) { const m = document.createElement("div"); m.className = "muted"; m.textContent = r.failure_reason; b.appendChild(m); }
+    const d = document.createElement("td");
+    const chosen = new Set(r.participants.map((p) => p.id));
+    for (const p of r.participants) { const [pt, pc] = PART[p.status] || [p.status, "idle"]; d.appendChild(pill(`${p.id}: ${pt}`, pc)); }
+    for (const id of runSites) if (!chosen.has(id)) d.appendChild(pill(`${id}: seçilmedi`, "idle"));
+    tr.append(a, b, d); body.appendChild(tr);
+  }
+}
+
+function renderTabs() {
+  const box = $("tabs"); box.replaceChildren();
+  for (const name of ["hepsi", "panel", "coordinator", ...sites()]) {
+    const b = document.createElement("button"); b.textContent = name; b.className = name === logFilter ? "on" : "";
+    b.onclick = () => { logFilter = name; renderTabs(); renderLog(true); };
+    box.appendChild(b);
+  }
+}
+
+function renderLog(full) {
+  const el = $("log");
+  const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+  const lines = logLines.filter((l) => logFilter === "hepsi" || l.src === logFilter);
+  el.replaceChildren();
+  for (const l of lines.slice(-600)) {
+    const row = document.createElement("div");
+    const src = document.createElement("span"); src.className = "src"; src.textContent = `[${l.src}] `;
+    const txt = document.createElement("span"); txt.textContent = l.text;
+    if (/^!!|error|traceback|refused|rejected/i.test(l.text)) txt.className = "err";
+    row.append(src, txt); el.appendChild(row);
+  }
+  if (stick || full) el.scrollTop = el.scrollHeight;
+}
+
+async function tick() {
+  try {
+    status = await (await fetch("/api/status")).json();
+    if (status.config && $("config").value !== status.config) { $("config").value = status.config; renderTabs(); }
+    renderServer(); renderJob(); renderRun(); renderSites(); renderRounds();
+  } catch (e) { $("job").className = "pill bad"; $("job").textContent = "panel bağlantısı yok"; }
+  setTimeout(tick, 2000);
+}
+
+async function tickLogs() {
+  try {
+    const data = await (await fetch(`/api/logs?after=${after}`)).json();
+    if (data.lines.length) {
+      logLines.push(...data.lines); after = data.lines[data.lines.length - 1].n;
+      if (logLines.length > 3000) logLines.splice(0, logLines.length - 3000);
+      renderLog(false);
+    }
+  } catch (e) { /* the status tick shows the error */ }
+  setTimeout(tickLogs, 1000);
+}
+
+$("config").onchange = () => { renderTabs(); if (status) { renderSites(); renderRounds(); } };
+$("demo").onclick = () => post(`/api/demo/${config().name}`);
+$("up").onclick = () => post("/api/server/up");
+$("build").onclick = () => { if (confirm("Image'lar yeniden build edilsin mi? Birkaç dakika sürebilir.")) post("/api/server/build"); };
+$("compareset").onclick = () => {
+  const c = config();
+  if (confirm(`${c.task} için tüm config'ler sırayla çalıştırılsın mı (FedAvg / FedProx, güvenlik kapalı / açık)? Adil kıyas için bankaları kapatma.`)) post(`/api/compare/${c.task}`);
+};
+$("newrun").onclick = () => post(`/api/run/${config().name}`);
+$("report").onclick = () => post(`/api/report/${status.db.run.run_id}`);
+$("stopall").onclick = () => post("/api/stop");
+
+loadInfo().then(() => { tick(); tickLogs(); });
+</script>
+</body>
+</html>
