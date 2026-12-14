@@ -1,4 +1,5 @@
-"""Aggregation strategies (FedAvg, FedProx, FedAdam, FedNova) and dynamic trust weighting.
+"""Aggregation strategies (FedAvg, FedProx, FedAdam, FedNova, FedMedian) and dynamic trust
+weighting.
 
 FedAdam keeps server optimizer state between rounds. `aggregate_with_state` takes the state
 written after the previous round and returns the new weights and the new state; the
@@ -314,6 +315,39 @@ class FedNova(Strategy):
         return result
 
 
+class FedMedian(Strategy):
+    """Coordinate-wise median (Yin et al., "Byzantine-Robust Distributed Learning: Towards
+    Optimal Statistical Rates", ICML 2018).
+
+    Clients train exactly as in FedAvg. For every single parameter the server takes the median
+    of the client values, so a minority of clients sending arbitrarily wrong values cannot move
+    it outside the range of the other clients' values. With an even number of clients it is the
+    mean of the two middle values.
+
+    Every client counts once, whatever its sample count: a weight taken from the reported
+    `num_samples` would let a client that overstates it dominate the result. Non-float tensors
+    (counters) take the sample-weighted average, as in FedAvg.
+    """
+
+    name = "fedmedian"
+
+    def aggregate(self, global_weights: StateDict, updates: list[ClientUpdate]) -> StateDict:
+        average = weighted_average(updates)  # also checks counts and parameter names
+        if average.keys() != global_weights.keys():
+            raise ValueError("client updates do not match the global model's parameters")
+        n = len(updates)
+        result: StateDict = {}
+        for key, w in global_weights.items():
+            if not w.is_floating_point():
+                result[key] = average[key]
+                continue
+            values = torch.stack([u.weights[key].to(torch.float64) for u in updates])
+            ordered = values.sort(dim=0).values
+            # the same element twice when n is odd
+            result[key] = ((ordered[(n - 1) // 2] + ordered[n // 2]) / 2).to(w.dtype)
+        return result
+
+
 def proximal_term(model: torch.nn.Module, global_weights: StateDict, mu: float) -> torch.Tensor:
     """(mu / 2) * ||w - w_global||^2, added to the client's local loss in FedProx."""
     term = torch.zeros((), device=next(model.parameters()).device)
@@ -334,7 +368,13 @@ def proximal_step(model: torch.nn.Module, global_weights: StateDict, step: float
 
 
 def build_strategy(name: str, **kwargs) -> Strategy:
-    strategies = {"fedavg": FedAvg, "fedprox": FedProx, "fedadam": FedAdam, "fednova": FedNova}
+    strategies = {
+        "fedavg": FedAvg,
+        "fedprox": FedProx,
+        "fedadam": FedAdam,
+        "fednova": FedNova,
+        "fedmedian": FedMedian,
+    }
     if name not in strategies:
         raise ValueError(f"unknown strategy {name!r}; expected one of {sorted(strategies)}")
     return strategies[name](**kwargs)
