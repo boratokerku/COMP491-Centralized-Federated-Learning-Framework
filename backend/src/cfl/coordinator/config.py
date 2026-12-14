@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from cfl.core.privacy import DEFAULT_BASE_SIGMA, DEFAULT_CLIP_NORM
 
@@ -32,17 +32,41 @@ class TaskSection(_Strict):
     partition: Literal["iid", "label_skew"] = "iid"
 
 
+_FEDADAM_FIELDS = ("server_lr", "beta1", "beta2", "tau")
+
+
 class StrategySection(_Strict):
-    name: Literal["fedavg", "fedprox"]
+    name: Literal["fedavg", "fedprox", "fedadam"]
     mu: float | None = Field(default=None, ge=0)
+    # FedAdam server optimizer (cfl.core.strategy.FedAdam); beta1, beta2 and tau default to
+    # the values of Reddi et al. (2021) when left out.
+    server_lr: float | None = Field(default=None, gt=0)
+    beta1: float | None = Field(default=None, ge=0, lt=1)
+    beta2: float | None = Field(default=None, ge=0, lt=1)
+    tau: float | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
-    def _mu_only_for_fedprox(self) -> StrategySection:
+    def _params_match_strategy(self) -> StrategySection:
         if self.name == "fedprox" and self.mu is None:
             raise ValueError("fedprox needs mu")
-        if self.name == "fedavg" and self.mu is not None:
+        if self.name != "fedprox" and self.mu is not None:
             raise ValueError("mu is only used by fedprox")
+        if self.name == "fedadam" and self.server_lr is None:
+            raise ValueError("fedadam needs server_lr")
+        if self.name != "fedadam" and any(getattr(self, f) is not None for f in _FEDADAM_FIELDS):
+            raise ValueError("server_lr, beta1, beta2 and tau are only used by fedadam")
         return self
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_fedadam_fields(self, handler):
+        # Keeps the fingerprint of fedavg/fedprox configs what it was before FedAdam existed.
+        data = handler(self)
+        return {k: v for k, v in data.items() if k not in _FEDADAM_FIELDS or v is not None}
+
+    def strategy_kwargs(self) -> dict:
+        """Keyword arguments for cfl.core.strategy.build_strategy."""
+        names = ("mu", *_FEDADAM_FIELDS)
+        return {n: getattr(self, n) for n in names if getattr(self, n) is not None}
 
 
 class RoundsSection(_Strict):
@@ -115,6 +139,9 @@ class RunConfig(_Strict):
             and self.rounds.min_participants < 2
         ):
             raise ValueError("secagg_enabled requires rounds.min_participants >= 2")
+        if self.privacy.enabled and self.strategy.name == "fedadam":
+            # The privacy extension sums client deltas without calling the strategy.
+            raise ValueError("fedadam does not support privacy.enabled yet")
         return self
 
     def fingerprint(self) -> str:

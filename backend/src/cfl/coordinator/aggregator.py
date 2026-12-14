@@ -103,6 +103,11 @@ def global_model_key(run_id: str, version: int) -> str:
     return f"{run_id}/global_model_v{version}.safetensors"
 
 
+def server_state_key(run_id: str, version: int) -> str:
+    """Server optimizer state (FedAdam) written together with global model `version`."""
+    return f"{run_id}/server_state_v{version}.safetensors"
+
+
 class Aggregator:
     def __init__(
         self,
@@ -132,6 +137,7 @@ class Aggregator:
             try:
                 global_weights = self._load_verified(r.input_key, r.input_sha256)
                 self.contract.check(global_weights)
+                server_state = self._load_server_state(r)
             except Exception as exc:  # missing, corrupt or non-conforming input model
                 return AggregationResult(
                     RoundState.FAILED,
@@ -171,7 +177,7 @@ class Aggregator:
             metrics["total_samples"] = float(sum(u.num_samples for u in accepted))
             start = time.perf_counter()
             try:
-                new_weights = self._combine(r, global_weights, accepted)
+                new_weights, new_state = self._combine(r, global_weights, accepted, server_state)
                 self.contract.check(new_weights)
                 if r.secagg_enabled and not self._sane(new_weights):
                     raise ValueError("unmasked global model failed sanity check")
@@ -206,6 +212,11 @@ class Aggregator:
             data = state_dict_to_bytes(new_weights)
             output_version = r.input_version + 1
             output_key = global_model_key(r.run_id, output_version)
+            if self.strategy.has_server_state:
+                # Written before the model: a round counts as done only once the model exists.
+                self.store.put(
+                    server_state_key(r.run_id, output_version), state_dict_to_bytes(new_state)
+                )
             self.store.put(output_key, data)
             metrics["write_s"] = time.perf_counter() - start
             metrics["model_bytes"] = float(len(data))
@@ -224,7 +235,35 @@ class Aggregator:
                 for u in r.updates:
                     self.store.delete(u.key)
 
+    def _load_server_state(self, r: RoundInput) -> StateDict:
+        """The state written with the input model; empty before the first aggregation. A
+        missing file after version 0 means the state was lost, which must fail the round
+        rather than silently restart the optimizer."""
+        if not self.strategy.has_server_state:
+            return {}
+        key = server_state_key(r.run_id, r.input_version)
+        if not self.store.exists(key):
+            if r.input_version == 0:
+                return {}
+            raise ValueError(f"server state {key} is missing")
+        return bytes_to_state_dict(self.store.get(key))
+
     def _combine(
+        self,
+        r: RoundInput,
+        global_weights: StateDict,
+        accepted: list[ClientUpdate],
+        server_state: StateDict,
+    ) -> tuple[StateDict, StateDict]:
+        if r.secagg_enabled or r.privacy_delta:
+            # Delta aggregation of the privacy extension; the run config does not allow a
+            # strategy with server state together with privacy.
+            if self.strategy.has_server_state:
+                raise ValueError(f"{self.strategy.name} does not support the privacy extension")
+            return self._combine_deltas(r, global_weights, accepted), server_state
+        return self.strategy.aggregate_with_state(global_weights, accepted, server_state)
+
+    def _combine_deltas(
         self, r: RoundInput, global_weights: StateDict, accepted: list[ClientUpdate]
     ) -> StateDict:
         if r.secagg_enabled:
@@ -244,12 +283,10 @@ class Aggregator:
             if r.secagg_weight_scale != 1.0:
                 delta_agg = {k: v * r.secagg_weight_scale for k, v in delta_agg.items()}
             return delta_sum(global_weights, [delta_agg])
-        if r.privacy_delta:
-            deltas = [u.weights for u in accepted]
-            if r.secagg_weight_scale != 1.0:
-                deltas = [{k: v * r.secagg_weight_scale for k, v in d.items()} for d in deltas]
-            return delta_sum(global_weights, deltas)
-        return self.strategy.aggregate(global_weights, accepted)
+        deltas = [u.weights for u in accepted]
+        if r.secagg_weight_scale != 1.0:
+            deltas = [{k: v * r.secagg_weight_scale for k, v in d.items()} for d in deltas]
+        return delta_sum(global_weights, deltas)
 
     def _load_verified(self, key: str, expected_sha256: str) -> StateDict:
         data = self.store.get(key)
