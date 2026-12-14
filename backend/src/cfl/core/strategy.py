@@ -1,4 +1,4 @@
-"""Aggregation strategies (FedAvg, FedProx, FedAdam) and dynamic trust weighting.
+"""Aggregation strategies (FedAvg, FedProx, FedAdam, FedNova) and dynamic trust weighting.
 
 FedAdam keeps server optimizer state between rounds. `aggregate_with_state` takes the state
 written after the previous round and returns the new weights and the new state; the
@@ -17,6 +17,7 @@ The privacy extension adds two capabilities:
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
@@ -223,6 +224,59 @@ class FedAdam(Strategy):
         return new_weights, new_state
 
 
+class FedNova(Strategy):
+    """FedNova (Wang et al., "Tackling the Objective Inconsistency Problem in Heterogeneous
+    Federated Optimization", NeurIPS 2020), vanilla form.
+
+    A client with more data runs more local steps per round, so in FedAvg its update is larger
+    and pulls the global model toward its own objective. FedNova divides each client's update
+    by its number of local steps tau_i, averages these normalized updates with the sample
+    weights p_i, and rescales the result by the effective step count tau_eff = sum(p_i * tau_i):
+
+        tau_i  = local_epochs * ceil(n_i / batch_size)
+        w_next = w + tau_eff * sum(p_i * (w_i - w) / tau_i)
+
+    tau_i is derived from the round config every client receives and from the sample count it
+    reports, so clients need no change. When every client runs the same number of steps (equal
+    partitions), FedNova gives the same model as FedAvg. Non-float tensors (counters) take the
+    sample-weighted average, as in FedAvg.
+    """
+
+    name = "fednova"
+
+    def __init__(self, local_epochs: int = 1, batch_size: int = 64):
+        if local_epochs < 1:
+            raise ValueError("local_epochs must be at least 1")
+        if batch_size < 1:
+            raise ValueError("batch_size must be at least 1")
+        self.local_epochs = local_epochs
+        self.batch_size = batch_size
+
+    def local_steps(self, num_samples: int) -> int:
+        return self.local_epochs * math.ceil(num_samples / self.batch_size)
+
+    def aggregate(self, global_weights: StateDict, updates: list[ClientUpdate]) -> StateDict:
+        average = weighted_average(updates)  # also checks counts and parameter names
+        if average.keys() != global_weights.keys():
+            raise ValueError("client updates do not match the global model's parameters")
+        total = sum(u.num_samples for u in updates)
+        shares = [u.num_samples / total for u in updates]
+        steps = [self.local_steps(u.num_samples) for u in updates]
+        tau_eff = sum(p * t for p, t in zip(shares, steps, strict=True))
+
+        result: StateDict = {}
+        for key, w in global_weights.items():
+            if not w.is_floating_point():
+                result[key] = average[key]
+                continue
+            w64 = w.to(torch.float64)
+            acc = w64.clone()
+            for u, p, t in zip(updates, shares, steps, strict=True):
+                acc += (tau_eff * p / t) * (u.weights[key].to(torch.float64) - w64)
+            result[key] = acc.to(w.dtype)
+        return result
+
+
 def proximal_term(model: torch.nn.Module, global_weights: StateDict, mu: float) -> torch.Tensor:
     """(mu / 2) * ||w - w_global||^2, added to the client's local loss in FedProx."""
     term = torch.zeros((), device=next(model.parameters()).device)
@@ -243,7 +297,7 @@ def proximal_step(model: torch.nn.Module, global_weights: StateDict, step: float
 
 
 def build_strategy(name: str, **kwargs) -> Strategy:
-    strategies = {"fedavg": FedAvg, "fedprox": FedProx, "fedadam": FedAdam}
+    strategies = {"fedavg": FedAvg, "fedprox": FedProx, "fedadam": FedAdam, "fednova": FedNova}
     if name not in strategies:
         raise ValueError(f"unknown strategy {name!r}; expected one of {sorted(strategies)}")
     return strategies[name](**kwargs)

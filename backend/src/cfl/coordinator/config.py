@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from cfl.core.privacy import DEFAULT_BASE_SIGMA, DEFAULT_CLIP_NORM
+from cfl.core.strategy import Strategy, build_strategy
 
 
 class _Strict(BaseModel):
@@ -36,7 +37,7 @@ _FEDADAM_FIELDS = ("server_lr", "beta1", "beta2", "tau")
 
 
 class StrategySection(_Strict):
-    name: Literal["fedavg", "fedprox", "fedadam"]
+    name: Literal["fedavg", "fedprox", "fedadam", "fednova"]
     mu: float | None = Field(default=None, ge=0)
     # FedAdam server optimizer (cfl.core.strategy.FedAdam); beta1, beta2 and tau default to
     # the values of Reddi et al. (2021) when left out.
@@ -139,7 +140,22 @@ class RunConfig(_Strict):
             and self.rounds.min_participants < 2
         ):
             raise ValueError("secagg_enabled requires rounds.min_participants >= 2")
+        if self.privacy.enabled and self.strategy.name == "fednova":
+            # With privacy on the server only sees the sum of the client deltas, so it cannot
+            # divide each one by that client's local step count.
+            raise ValueError("fednova does not support privacy.enabled")
         return self
+
+    def build_strategy(self) -> Strategy:
+        """The aggregation strategy of this run. FedNova also needs the local training
+        settings, to count each client's local steps."""
+        kwargs = self.strategy.strategy_kwargs()
+        if self.strategy.name == "fednova":
+            kwargs |= {
+                "local_epochs": self.client.local_epochs,
+                "batch_size": self.client.batch_size,
+            }
+        return build_strategy(self.strategy.name, **kwargs)
 
     def fingerprint(self) -> str:
         """SHA-256 of the canonical JSON, recorded with the run for reproducibility."""

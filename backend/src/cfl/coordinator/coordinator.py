@@ -59,7 +59,7 @@ from cfl.core.privacy import calibrate_noise_std
 from cfl.core.secagg import share_to_reveal
 from cfl.core.serialization import bytes_to_state_dict, sha256, state_dict_to_bytes
 from cfl.core.store import ModelStore
-from cfl.core.strategy import ClientStats, build_strategy, compute_dynamic_trust_weights
+from cfl.core.strategy import ClientStats, compute_dynamic_trust_weights
 from cfl.protocol import PROTOCOL_VERSION
 from cfl.protocol.messages import (
     RoundKeysResponse,
@@ -151,7 +151,7 @@ def select_clients(eligible: list[str], fraction: float, minimum: int, seed: int
 
 def round_config(config: RunConfig) -> dict:
     """The `config` object of a TaskAssignment: everything a client needs for local training."""
-    strategy = build_strategy(config.strategy.name, **config.strategy.strategy_kwargs())
+    strategy = config.build_strategy()
     return {
         "strategy": config.strategy.name,
         "local_epochs": config.client.local_epochs,
@@ -1136,7 +1136,7 @@ class Coordinator:
             )
             held_out = task.held_out_path(self.repo_root / config.task.data_dir)
             self._aggregators[run.run_id] = Aggregator(
-                strategy=build_strategy(config.strategy.name, **config.strategy.strategy_kwargs()),
+                strategy=config.build_strategy(),
                 contract=task.contract(),
                 store=self.models,
                 build_model=task.build_model,
