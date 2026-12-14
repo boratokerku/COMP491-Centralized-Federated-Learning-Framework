@@ -151,10 +151,7 @@ def select_clients(eligible: list[str], fraction: float, minimum: int, seed: int
 
 def round_config(config: RunConfig) -> dict:
     """The `config` object of a TaskAssignment: everything a client needs for local training."""
-    strategy = build_strategy(
-        config.strategy.name,
-        **({"mu": config.strategy.mu} if config.strategy.mu is not None else {}),
-    )
+    strategy = build_strategy(config.strategy.name, **config.strategy.strategy_kwargs())
     return {
         "strategy": config.strategy.name,
         "local_epochs": config.client.local_epochs,
@@ -1138,9 +1135,8 @@ class Coordinator:
                 [t["model_input"] for t in manifest["forward_reference_tests"]], dtype=dtype
             )
             held_out = task.held_out_path(self.repo_root / config.task.data_dir)
-            strategy_kwargs = {"mu": config.strategy.mu} if config.strategy.mu is not None else {}
             self._aggregators[run.run_id] = Aggregator(
-                strategy=build_strategy(config.strategy.name, **strategy_kwargs),
+                strategy=build_strategy(config.strategy.name, **config.strategy.strategy_kwargs()),
                 contract=task.contract(),
                 store=self.models,
                 build_model=task.build_model,

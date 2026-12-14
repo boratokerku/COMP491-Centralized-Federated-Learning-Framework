@@ -1,4 +1,9 @@
-"""Aggregation strategies (FedAvg, FedProx) and dynamic trust weighting.
+"""Aggregation strategies (FedAvg, FedProx, FedAdam) and dynamic trust weighting.
+
+FedAdam keeps server optimizer state between rounds. `aggregate_with_state` takes the state
+written after the previous round and returns the new weights and the new state; the
+coordinator stores the state next to each global model version, so a rerun of a round reads
+the same state and writes the same output.
 
 The privacy extension adds two capabilities:
 - **Delta-based aggregation:** when SecAgg is active the server receives masked
@@ -31,9 +36,18 @@ class Strategy(ABC):
     """Server-side aggregation plus the config each client receives for local training."""
 
     name: str
+    # True when the strategy carries state from one round to the next (see FedAdam).
+    has_server_state: bool = False
 
     @abstractmethod
     def aggregate(self, global_weights: StateDict, updates: list[ClientUpdate]) -> StateDict: ...
+
+    def aggregate_with_state(
+        self, global_weights: StateDict, updates: list[ClientUpdate], state: StateDict
+    ) -> tuple[StateDict, StateDict]:
+        """Aggregate with the server state of the previous round (empty in the first round);
+        return the new global weights and the state to keep for the next round."""
+        return self.aggregate(global_weights, updates), state
 
     def client_config(self) -> dict:
         return {}
@@ -103,6 +117,85 @@ class FedProx(Strategy):
         return {"proximal_mu": self.mu}
 
 
+class FedAdam(Strategy):
+    """FedAdam (Reddi et al., "Adaptive Federated Optimization", ICLR 2021, Algorithm 2).
+
+    Clients train exactly as in FedAvg. The server takes the sample-weighted average of the
+    client models, uses its difference to the current global model as a pseudo-gradient and
+    applies one Adam step to the global model:
+
+        delta  = weighted_average(updates) - w
+        m      = beta1 * m + (1 - beta1) * delta
+        v      = beta2 * v + (1 - beta2) * delta^2
+        w_next = w + server_lr * m / (sqrt(v) + tau)
+
+    m and v start at zero and, as in the paper, there is no bias correction. tau keeps the
+    step finite for parameters whose delta has been zero so far. Only floating-point tensors
+    are optimized; any other tensor (e.g. an integer buffer) takes the plain weighted average.
+    The state holds `m.<name>` and `v.<name>` for every optimized tensor, in float32.
+    """
+
+    name = "fedadam"
+    has_server_state = True
+
+    def __init__(
+        self,
+        server_lr: float = 0.01,
+        beta1: float = 0.9,
+        beta2: float = 0.99,
+        tau: float = 1e-3,
+    ):
+        if server_lr <= 0:
+            raise ValueError("server_lr must be positive")
+        if not 0 <= beta1 < 1 or not 0 <= beta2 < 1:
+            raise ValueError("beta1 and beta2 must be in [0, 1)")
+        if tau <= 0:
+            raise ValueError("tau must be positive")
+        self.server_lr = server_lr
+        self.beta1 = beta1
+        self.beta2 = beta2
+        self.tau = tau
+
+    def aggregate(self, global_weights: StateDict, updates: list[ClientUpdate]) -> StateDict:
+        return self.aggregate_with_state(global_weights, updates, {})[0]
+
+    def aggregate_with_state(
+        self, global_weights: StateDict, updates: list[ClientUpdate], state: StateDict
+    ) -> tuple[StateDict, StateDict]:
+        average = weighted_average(updates)
+        if average.keys() != global_weights.keys():
+            raise ValueError("updates do not match the global model's parameter names")
+        optimized = [k for k, t in global_weights.items() if t.is_floating_point()]
+        if state:
+            expected = {f"{p}.{k}" for k in optimized for p in ("m", "v")}
+            if state.keys() != expected:
+                raise ValueError("FedAdam state does not match the global model")
+
+        new_weights: StateDict = {}
+        new_state: StateDict = {}
+        for key, w in global_weights.items():
+            if key not in optimized:
+                new_weights[key] = average[key]
+                continue
+            w64 = w.to(torch.float64)
+            delta = average[key].to(torch.float64) - w64
+            if state:
+                m = state[f"m.{key}"].to(torch.float64)
+                v = state[f"v.{key}"].to(torch.float64)
+                if m.shape != w.shape or v.shape != w.shape:
+                    raise ValueError(f"FedAdam state for {key} has the wrong shape")
+            else:
+                m = torch.zeros_like(w64)
+                v = torch.zeros_like(w64)
+            m = self.beta1 * m + (1 - self.beta1) * delta
+            v = self.beta2 * v + (1 - self.beta2) * delta * delta
+            step = self.server_lr * m / (v.sqrt() + self.tau)
+            new_weights[key] = (w64 + step).to(w.dtype)
+            new_state[f"m.{key}"] = m.to(torch.float32)
+            new_state[f"v.{key}"] = v.to(torch.float32)
+        return new_weights, new_state
+
+
 def proximal_term(model: torch.nn.Module, global_weights: StateDict, mu: float) -> torch.Tensor:
     """(mu / 2) * ||w - w_global||^2, added to the client's local loss in FedProx."""
     term = torch.zeros((), device=next(model.parameters()).device)
@@ -123,7 +216,7 @@ def proximal_step(model: torch.nn.Module, global_weights: StateDict, step: float
 
 
 def build_strategy(name: str, **kwargs) -> Strategy:
-    strategies = {"fedavg": FedAvg, "fedprox": FedProx}
+    strategies = {"fedavg": FedAvg, "fedprox": FedProx, "fedadam": FedAdam}
     if name not in strategies:
         raise ValueError(f"unknown strategy {name!r}; expected one of {sorted(strategies)}")
     return strategies[name](**kwargs)
