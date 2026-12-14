@@ -470,3 +470,59 @@ Mean F1 every second round, privacy on:
   label skew. As before, the value was chosen on the held-out test set.
 - These are simulation runs: round time and traffic of the privacy extension (about 3x and
   +45% in the distributed demo) are not measured here and are the same for both strategies.
+
+### Text: FedNova
+
+FedNova (Wang et al., 2020; `cfl.core.strategy.FedNova`) also leaves client training as in
+FedAvg. The server divides each client's update by its number of local steps,
+tau_i = local_epochs x ceil(n_i / batch_size), averages these normalized updates with the sample
+weights p_i and rescales the result by tau_eff = sum(p_i x tau_i). It has no setting to tune.
+It is not available with the privacy extension, because the server then sees only the sum of
+the client updates and cannot divide each one by its own step count.
+
+FedNova was added to the comparison above
+(`python backend/scripts/run_comparison.py --tasks text --strategies fedavg fedprox fedadam
+fednova --server-lrs 0.03`). Every earlier row reproduced exactly.
+
+| Case | F1 | ROC-AUC | PR-AUC | Accuracy | Precision | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| FedAvg, IID | 0.868 ± 0.011 | 0.988 ± 0.001 | 0.940 ± 0.015 | 0.965 ± 0.003 | 0.820 | 0.924 |
+| FedNova, IID | 0.868 ± 0.011 | 0.988 ± 0.001 | 0.940 ± 0.015 | 0.965 ± 0.003 | 0.820 | 0.924 |
+| FedAvg, label skew | 0.745 ± 0.047 | 0.978 ± 0.005 | 0.883 ± 0.030 | 0.944 ± 0.008 | 0.885 | 0.646 |
+| FedAdam, label skew | 0.828 ± 0.005 | 0.981 ± 0.002 | 0.895 ± 0.017 | 0.958 ± 0.001 | 0.871 | 0.789 |
+| FedNova, label skew | 0.823 ± 0.023 | 0.983 ± 0.004 | **0.912 ± 0.021** | 0.958 ± 0.006 | 0.894 | 0.763 |
+| Centralized | 0.854 ± 0.011 | 0.985 ± 0.002 | 0.924 ± 0.024 | 0.961 ± 0.003 | 0.820 | 0.891 |
+
+Mean F1 of the global model every second round:
+
+| Round | 1 | 3 | 5 | 7 | 9 | 11 | 13 | 15 | 17 | 19 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| FedAvg, label skew | 0.00 | 0.08 | 0.26 | 0.39 | 0.49 | 0.57 | 0.65 | 0.69 | 0.71 | 0.74 |
+| FedAdam, label skew | 0.08 | 0.00 | 0.02 | 0.12 | 0.31 | 0.56 | 0.76 | 0.82 | 0.83 | 0.82 |
+| FedNova, label skew | 0.00 | 0.10 | 0.33 | 0.51 | 0.61 | 0.71 | 0.78 | 0.81 | 0.82 | 0.82 |
+
+Label-skew clients (batch size 64, one local epoch):
+
+| Client | Training rows | Spam share | Local steps | FedAvg weight p_i | FedNova weight p_i x tau_eff / tau_i |
+|---|---:|---:|---:|---:|---:|
+| client_0 | 543 | 0.619 | 9 | 0.188 | 0.302 |
+| client_1 | 897 | 0.000 | 15 | 0.310 | 0.299 |
+| client_2 | 295 | 0.000 | 5 | 0.102 | 0.295 |
+| client_3 | 1,156 | 0.024 | 19 | 0.400 | 0.304 |
+
+- **IID:** the four IID clients have the same number of rows, so they run the same number of
+  steps and FedNova gives exactly the FedAvg model, as it should.
+- **Label skew:** FedNova raises F1 from 0.745 to 0.823 without any tuning, about as much as
+  FedAdam (0.828), and has the highest PR-AUC of all federated label-skew cases (0.912, close to
+  centralized 0.924). The gain is again recall (0.65 to 0.76) at the same precision.
+- **Why:** almost all spam sits on client_0, a small client. In FedAvg it gets weight 0.19, and
+  its update is also short (9 steps against 19 for client_3, which is 98% ham), so the global
+  model leans toward predicting ham. FedNova divides each update by its step count; since steps
+  grow with the number of rows, every client ends up with weight of about 0.30 per update, and the
+  spam client is no longer drowned out. FedNova also rises steadily from the first rounds, while
+  FedAdam starts slower (its m and v start at zero).
+- **Compared with FedAdam:** similar F1; FedNova has the higher PR-AUC and needs no server
+  learning rate, FedAdam has the smaller spread over seeds (± 0.005 vs ± 0.023) and also works
+  with the privacy extension.
+- These are 4 clients and one label-skew split (Dirichlet alpha 0.3); the effect depends on how
+  different the client sizes are.
