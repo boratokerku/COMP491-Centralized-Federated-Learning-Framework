@@ -37,7 +37,7 @@ _FEDADAM_FIELDS = ("server_lr", "beta1", "beta2", "tau")
 
 
 class StrategySection(_Strict):
-    name: Literal["fedavg", "fedprox", "fedadam", "fednova"]
+    name: Literal["fedavg", "fedprox", "fedadam", "fednova", "fedmedian"]
     mu: float | None = Field(default=None, ge=0)
     # FedAdam server optimizer (cfl.core.strategy.FedAdam); beta1, beta2 and tau default to
     # the values of Reddi et al. (2021) when left out.
@@ -140,6 +140,17 @@ class RunConfig(_Strict):
             and self.rounds.min_participants < 2
         ):
             raise ValueError("secagg_enabled requires rounds.min_participants >= 2")
+        return self
+
+    @model_validator(mode="after")
+    def _fedmedian_without_privacy(self) -> RunConfig:
+        # With the privacy extension the aggregator adds up the client deltas and never calls
+        # the strategy's aggregate, so the run would silently not take a median.
+        if self.strategy.name == "fedmedian" and self.privacy.enabled:
+            raise ValueError(
+                "fedmedian cannot be used with privacy.enabled: the server only adds up the "
+                "clients' deltas and cannot take their median"
+            )
         return self
 
     def build_strategy(self) -> Strategy:
