@@ -571,3 +571,45 @@ Full metrics: `results/fednova_privacy/text/`.
 - **Conclusion for the three strategies:** without privacy, FedNova and FedAdam both close most
   of the label-skew gap (0.823 and 0.828 vs 0.745), FedNova without a setting to tune. With
   privacy, only FedAdam keeps a useful model (0.829 at server_lr 0.1).
+
+### Text: FedMedian
+
+FedMedian (Yin et al., 2018; `cfl.core.strategy.FedMedian`) leaves client training as in FedAvg
+and replaces the server's average with the median of every parameter over the clients. With four
+clients that is the mean of the two middle values. Sample counts are not used as weights and
+there is no setting to tune. It cannot be combined with the privacy extension, because the server
+then only adds up the clients' deltas.
+
+FedMedian was added to the comparison above
+(`python backend/scripts/run_comparison.py --tasks text --strategies fedavg fedprox fedadam
+fednova fedmedian --server-lrs 0.03`). The earlier rows reproduced the tables above.
+
+| Case | F1 | ROC-AUC | PR-AUC | Accuracy | Precision | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| FedAvg, IID | 0.868 ± 0.011 | 0.988 ± 0.001 | 0.940 ± 0.015 | 0.965 ± 0.003 | 0.820 | 0.924 |
+| FedMedian, IID | 0.862 ± 0.020 | 0.988 ± 0.001 | 0.944 ± 0.008 | 0.962 ± 0.006 | 0.797 | 0.939 |
+| FedAvg, label skew | 0.745 ± 0.047 | 0.978 ± 0.005 | 0.883 ± 0.030 | 0.944 ± 0.008 | 0.885 | 0.646 |
+| FedMedian, label skew | 0.493 ± 0.091 | 0.963 ± 0.008 | 0.784 ± 0.069 | 0.910 ± 0.014 | 0.837 | 0.351 |
+
+Mean F1 of the global model every second round:
+
+| Round | 1 | 3 | 5 | 7 | 9 | 11 | 13 | 15 | 17 | 19 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| FedAvg, IID | 0.25 | 0.78 | 0.82 | 0.86 | 0.87 | 0.87 | 0.87 | 0.87 | 0.87 | 0.86 |
+| FedMedian, IID | 0.27 | 0.77 | 0.83 | 0.85 | 0.86 | 0.85 | 0.86 | 0.85 | 0.86 | 0.85 |
+| FedAvg, label skew | 0.00 | 0.08 | 0.26 | 0.39 | 0.49 | 0.57 | 0.65 | 0.69 | 0.71 | 0.74 |
+| FedMedian, label skew | 0.00 | 0.01 | 0.15 | 0.24 | 0.29 | 0.38 | 0.41 | 0.47 | 0.46 | 0.51 |
+
+- **IID:** FedMedian is about as good as FedAvg (F1 0.862 against 0.868, less than the spread over
+  seeds). When the clients have similar data, the median and the average of their parameters are
+  close, so taking the median costs little.
+- **Label skew:** FedMedian is clearly worse (F1 0.493 against 0.745). Precision stays high but
+  recall falls to 0.35: the model misses about two thirds of the spam. It is still rising at
+  round 20.
+- **Likely why:** client_0 holds most of the spam (see the label-skew client table above), and two
+  clients have none. The median drops the highest and the lowest value of every parameter, so
+  what only client_0 has learned is often the value that is dropped. This was not measured
+  directly.
+- **Trade-off:** the property that lets the median ignore a bad client also lets it ignore an
+  honest client whose data differs from the others. These runs have no bad client, so they show
+  only the cost; `backend/tests/test_fedmedian.py` checks the protection on the aggregation step.
