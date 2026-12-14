@@ -613,3 +613,53 @@ Mean F1 of the global model every second round:
 - **Trade-off:** the property that lets the median ignore a bad client also lets it ignore an
   honest client whose data differs from the others. These runs have no bad client, so they show
   only the cost; `backend/tests/test_fedmedian.py` checks the protection on the aggregation step.
+
+### Text: one malicious client
+
+`cfl.simulation.attacks` turns one simulated client into an attacker. `label_flip` trains on
+flipped labels. `sign_flip` trains honestly and uploads `w_global - scale * (w_local -
+w_global)`. Both send updates in the normal format, so the server has no format error to reject
+them by. Each strategy was run with no attacker and with `client_3` attacking (1 of 4 clients),
+with the same seeds, partitions and 20 rounds as above:
+
+```bash
+python backend/scripts/run_poisoning.py
+```
+
+F1 on the held-out test set, mean of 3 seeds (all metrics: `results/poisoning/text/`):
+
+| IID | no attacker | label flip | sign flip x1 | sign flip x5 |
+|---|---:|---:|---:|---:|
+| FedAvg | 0.868 | 0.751 | 0.673 | 0.064 |
+| FedAdam | 0.868 | 0.645 | 0.669 | 0.131 |
+| FedNova | 0.868 | 0.751 | 0.673 | 0.064 |
+| FedMedian | 0.862 | **0.841** | **0.821** | **0.813** |
+
+| Label skew | no attacker | label flip | sign flip x1 | sign flip x5 |
+|---|---:|---:|---:|---:|
+| FedAvg | 0.745 | 0.289 | 0.194 | 0.225 |
+| FedAdam | 0.828 | 0.400 | 0.215 | 0.225 |
+| FedNova | 0.823 | 0.614 | 0.237 | 0.225 |
+| FedMedian | 0.493 | 0.757 | 0.076 | 0.190 |
+
+A model that predicts spam for every message scores F1 0.225 on this test set, so values around
+or below 0.23 mean the model is useless.
+
+- **IID:** FedMedian is the only strategy that holds up. It loses at most 0.05 F1 to any of the
+  three attacks, while FedAvg, FedAdam and FedNova lose between 0.12 and 0.80. It costs almost
+  nothing without an attacker (0.862 against 0.868).
+- **FedNova and FedAvg** give the same numbers under IID, as expected: the clients have equal
+  sizes, and the attacker reports the same number of steps as the others.
+- **Label skew, sign flip:** no strategy survives. The median protects only when the honest
+  clients roughly agree. Here they differ so much that the middle values are not a reliable
+  model either.
+- **Label skew, label flip:** FedMedian scores higher with the attacker (0.757) than without it
+  (0.493). This is not a sign that the attack helps in general. `client_3` holds almost only ham,
+  so flipping its labels makes it send "spam" signal, which probably offsets the median's lean
+  toward ham seen above. This was not measured directly.
+- **Server checks:** the aggregator's per-update sanity check does not stop these attacks. In a
+  FedAvg check with seed 42 it accepted all 80 updates of each run, except under label skew with
+  sign flip x5, where it rejected 11 and the model was still useless.
+- **Limits:** one attacker, always `client_3`, out of four clients, one label-skew split, and no
+  privacy extension. Under label skew `client_3` is also the largest client (1,156 rows), so it
+  has the largest weight in FedAvg.

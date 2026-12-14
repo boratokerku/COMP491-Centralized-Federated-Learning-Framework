@@ -99,8 +99,8 @@ def _make_label_skew(config: RunConfig, task: TaskDefinition, alpha: float) -> s
     return data_dir
 
 
-def _federated(config: RunConfig) -> dict:
-    result = run_simulation(config, repo_root=REPO_ROOT)
+def _federated(config: RunConfig, attackers: dict | None = None) -> dict:
+    result = run_simulation(config, repo_root=REPO_ROOT, attackers=attackers)
     run_id = result.run.run_id
     per_round: dict[int, dict[str, float]] = defaultdict(dict)
     for m in result.state.metrics(run_id):
