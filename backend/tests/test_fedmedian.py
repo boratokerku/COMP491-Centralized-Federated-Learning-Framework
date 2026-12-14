@@ -1,4 +1,5 @@
-"""FedMedian: the coordinate-wise median step and an aggregation round, against FedAvg."""
+"""FedMedian: the coordinate-wise median step, the run config, an aggregation round and full
+runs, against FedAvg."""
 
 from __future__ import annotations
 
@@ -6,8 +7,12 @@ from itertools import permutations
 
 import pytest
 import torch
+from pydantic import ValidationError
 from test_aggregator import Round, _aggregator, _perturbed
+from test_fednova import _config_dict, _final_model, _repo
 
+from cfl.coordinator.config import RunConfig
+from cfl.coordinator.coordinator import round_config
 from cfl.coordinator.state import RoundState
 from cfl.core.serialization import bytes_to_state_dict
 from cfl.core.strategy import ClientUpdate, FedAvg, FedMedian, build_strategy
@@ -122,3 +127,43 @@ def test_fedmedian_round_writes_the_median_model():
     for key in weights[0]:
         expected = torch.stack([w[key] for w in weights]).median(dim=0).values
         assert torch.equal(out[key], expected)
+
+
+# --- run config ---------------------------------------------------------------------------
+
+
+def test_fedmedian_is_a_valid_config_and_clients_train_as_in_fedavg():
+    config = RunConfig.model_validate(_config_dict({"name": "fedmedian"}))
+    assert isinstance(config.build_strategy(), FedMedian)
+    assert round_config(config)["strategy"] == "fedmedian"
+    assert round_config(config)["proximal_mu"] == 0.0
+
+
+@pytest.mark.parametrize("secagg", [False, True])
+def test_fedmedian_with_the_privacy_extension_is_refused(secagg):
+    privacy = {"enabled": True, "secagg_enabled": secagg}
+    with pytest.raises(ValidationError, match="fedmedian cannot be used with privacy"):
+        RunConfig.model_validate(_config_dict({"name": "fedmedian"}, privacy))
+
+
+def test_privacy_switched_off_explicitly_is_accepted():
+    config = RunConfig.model_validate(_config_dict({"name": "fedmedian"}, {"enabled": False}))
+    assert config.strategy.name == "fedmedian"
+
+
+@pytest.mark.parametrize(
+    "strategy", [{"name": "fedmedian", "mu": 0.1}, {"name": "fedmedian", "server_lr": 0.01}]
+)
+def test_settings_of_other_strategies_are_refused(strategy):
+    with pytest.raises(ValidationError):
+        RunConfig.model_validate(_config_dict(strategy))
+
+
+# --- full runs ----------------------------------------------------------------------------
+
+
+def test_fedmedian_run_completes_and_differs_from_fedavg(tmp_path):
+    repo_root = _repo(tmp_path, [8, 16, 40, 24])
+    fedmedian = _final_model(repo_root, "fedmedian")
+    fedavg = _final_model(repo_root, "fedavg")
+    assert any(not torch.allclose(fedmedian[k], fedavg[k]) for k in fedavg)
