@@ -139,9 +139,6 @@ class RunConfig(_Strict):
             and self.rounds.min_participants < 2
         ):
             raise ValueError("secagg_enabled requires rounds.min_participants >= 2")
-        if self.privacy.enabled and self.strategy.name == "fedadam":
-            # The privacy extension sums client deltas without calling the strategy.
-            raise ValueError("fedadam does not support privacy.enabled yet")
         return self
 
     def fingerprint(self) -> str:

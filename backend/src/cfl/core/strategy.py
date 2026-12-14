@@ -49,6 +49,14 @@ class Strategy(ABC):
         return the new global weights and the state to keep for the next round."""
         return self.aggregate(global_weights, updates), state
 
+    def apply_delta_with_state(
+        self, global_weights: StateDict, delta: StateDict, state: StateDict
+    ) -> tuple[StateDict, StateDict]:
+        """Privacy extension: the server only sees the summed, trust-weighted client delta
+        (already an average, since the trust weights sum to 1). By default it is added to the
+        global model; a strategy with server state turns it into its own step."""
+        return delta_sum(global_weights, [delta]), state
+
     def client_config(self) -> dict:
         return {}
 
@@ -165,7 +173,26 @@ class FedAdam(Strategy):
         average = weighted_average(updates)
         if average.keys() != global_weights.keys():
             raise ValueError("updates do not match the global model's parameter names")
+        delta = {
+            k: average[k].to(torch.float64) - w.to(torch.float64)
+            for k, w in global_weights.items()
+            if w.is_floating_point()
+        }
+        new_weights, new_state = self.apply_delta_with_state(global_weights, delta, state)
+        for key, w in global_weights.items():
+            if not w.is_floating_point():
+                new_weights[key] = average[key]
+        return new_weights, new_state
+
+    def apply_delta_with_state(
+        self, global_weights: StateDict, delta: StateDict, state: StateDict
+    ) -> tuple[StateDict, StateDict]:
+        """One Adam step with `delta` as the pseudo-gradient. Used directly by the privacy
+        extension, whose server sees only the summed client delta. A non-floating-point
+        tensor takes w + delta (or stays as it is when the delta has no entry for it)."""
         optimized = [k for k, t in global_weights.items() if t.is_floating_point()]
+        if not set(optimized) <= delta.keys():
+            raise ValueError("delta does not match the global model's parameter names")
         if state:
             expected = {f"{p}.{k}" for k in optimized for p in ("m", "v")}
             if state.keys() != expected:
@@ -175,10 +202,10 @@ class FedAdam(Strategy):
         new_state: StateDict = {}
         for key, w in global_weights.items():
             if key not in optimized:
-                new_weights[key] = average[key]
+                new_weights[key] = (w + delta[key]).to(w.dtype) if key in delta else w
                 continue
             w64 = w.to(torch.float64)
-            delta = average[key].to(torch.float64) - w64
+            d = delta[key].to(torch.float64)
             if state:
                 m = state[f"m.{key}"].to(torch.float64)
                 v = state[f"v.{key}"].to(torch.float64)
@@ -187,8 +214,8 @@ class FedAdam(Strategy):
             else:
                 m = torch.zeros_like(w64)
                 v = torch.zeros_like(w64)
-            m = self.beta1 * m + (1 - self.beta1) * delta
-            v = self.beta2 * v + (1 - self.beta2) * delta * delta
+            m = self.beta1 * m + (1 - self.beta1) * d
+            v = self.beta2 * v + (1 - self.beta2) * d * d
             step = self.server_lr * m / (v.sqrt() + self.tau)
             new_weights[key] = (w64 + step).to(w.dtype)
             new_state[f"m.{key}"] = m.to(torch.float32)
