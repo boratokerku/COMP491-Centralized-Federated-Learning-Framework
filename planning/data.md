@@ -225,6 +225,56 @@ recall 0.86; limit 25,000 gives 4 used, none rejected, F1 0.185, recall 0.11. Th
 baseline numbers were not affected.
 - Three seeds on one partition: differences below about 0.01 are noise.
 
+### Tabular: FedAdam, FedNova and FedMedian
+
+FedAdam's server learning rate was screened first on the tabular task, with the same seeds,
+partitions, 20 rounds and values as on text (`results/fedadam_sweep/tabular/`):
+
+```bash
+python backend/scripts/run_comparison.py --tasks tabular --strategies fedadam \
+    --server-lrs 0.001 0.003 0.01 0.03 0.1 --out results/fedadam_sweep
+```
+
+| mean | server_lr 0.001 | 0.003 | 0.01 | 0.03 | 0.1 |
+|---|---:|---:|---:|---:|---:|
+| F1, IID | 0.505 | 0.508 | 0.518 | 0.519 | 0.511 |
+| F1, label skew | 0.007 | 0.060 | 0.159 | 0.191 | 0.096 |
+| PR-AUC, IID | 0.455 | 0.469 | **0.478** | 0.471 | 0.466 |
+| PR-AUC, label skew | 0.423 | 0.445 | **0.453** | 0.427 | 0.341 |
+
+0.01 was chosen: it has the highest PR-AUC on both partitions and the same IID F1 as 0.03. Its
+label-skew F1 is lower than at 0.03, by less than the spread over seeds. As on text, the choice
+uses the held-out test set.
+
+All strategies were then compared
+(`python backend/scripts/run_comparison.py --tasks tabular --strategies fedavg fedprox fedadam
+fednova fedmedian --server-lrs 0.01`). The FedAvg, FedProx and baseline rows are identical to
+those of the previous section.
+
+| Case | F1 | ROC-AUC | PR-AUC | Precision | Recall |
+|---|---:|---:|---:|---:|---:|
+| FedAvg, IID | 0.522 ± 0.004 | 0.810 ± 0.001 | 0.480 ± 0.005 | 0.453 | 0.615 |
+| FedAdam, IID | 0.518 ± 0.000 | 0.807 ± 0.000 | 0.478 ± 0.002 | 0.453 | 0.603 |
+| FedNova, IID | 0.522 ± 0.004 | 0.810 ± 0.001 | 0.480 ± 0.005 | 0.453 | 0.615 |
+| FedMedian, IID | 0.521 ± 0.005 | 0.810 ± 0.001 | 0.481 ± 0.005 | 0.450 | 0.620 |
+| FedAvg, label skew | 0.183 ± 0.018 | 0.780 ± 0.005 | 0.429 ± 0.007 | 0.747 | 0.104 |
+| FedAdam, label skew | 0.159 ± 0.065 | 0.789 ± 0.001 | 0.453 ± 0.003 | 0.794 | 0.089 |
+| FedNova, label skew | 0.284 ± 0.016 | 0.788 ± 0.015 | 0.445 ± 0.025 | 0.508 | 0.420 |
+| FedMedian, label skew | **0.374 ± 0.033** | 0.802 ± 0.001 | 0.469 ± 0.002 | 0.251 | 0.742 |
+
+- **IID:** all strategies are within 0.004 F1 of each other. FedNova equals FedAvg, as expected
+  with equal client sizes.
+- **Label skew:** FedMedian is the best here, in F1 and in PR-AUC, the opposite of the text task.
+  It still stays far below its IID result (0.374 against 0.521). Its gain in F1 comes with more
+  false alarms: recall rises to 0.74 while precision falls to 0.25 and accuracy to 0.72.
+- **Likely why:** `client_3` holds 73% of the training rows with only 0.6% "yes". In FedAvg it
+  dominates the sample-weighted average, while the median ignores sample counts, so one large
+  client cannot outweigh the others. This was not measured separately.
+- **FedNova** is unstable here: with seed 43 recall is 0.89 and accuracy 0.45, with seeds 42 and
+  44 recall is below 0.20 and accuracy 0.90.
+- **So which strategy handles label skew best depends on the data:** FedAdam and FedNova on
+  text, FedMedian on tabular. Both results come from one label-skew split each.
+
 ## Text dataset: UCI SMS Spam Collection
 
 | Field | Value |
