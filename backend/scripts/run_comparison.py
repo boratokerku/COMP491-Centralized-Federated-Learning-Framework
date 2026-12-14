@@ -1,7 +1,9 @@
-"""Compare FedAvg, FedProx, centralized and local-only training on the same held-out test set.
+"""Compare FedAvg, FedProx, FedAdam, centralized and local-only training on the same held-out
+test set.
 
 For each task and seed:
-    fedavg / fedprox (mu)   IID partitions, in local simulation mode
+    fedavg / fedprox (mu) / fedadam (server_lr)
+                            IID partitions, in local simulation mode (--strategies picks which)
     the same on label_skew  non-IID clients from a Dirichlet split of the same rows
     centralized             one model on all clients' training data together
     local_only              each client alone, reported as mean, min and max over the clients
@@ -20,6 +22,8 @@ Needs the IID partitions (partition_tabular.py / partition_text.py).
 Usage (from the repository root):
     python backend/scripts/run_comparison.py
     python backend/scripts/run_comparison.py --tasks text --seeds 42 --rounds 5
+    python backend/scripts/run_comparison.py --tasks text --strategies fedadam \
+        --server-lrs 0.001 0.003 0.01 0.03 --out results/fedadam_sweep
 """
 
 from __future__ import annotations
@@ -171,6 +175,8 @@ def compare(
     clip_norm: float = 2.0,
     base_noise_std: float = 0.005,
     secagg_enabled: bool = True,
+    strategy_names: tuple[str, ...] = ("fedavg", "fedprox"),
+    server_lrs: tuple[float, ...] = (0.01,),
 ):
     config = load_run_config(CONFIGS / f"sim_{task_name}.yaml")
     if rounds is not None:
@@ -178,9 +184,16 @@ def compare(
     task = get_task(task_name)
     skewed = None if baselines_only else _make_label_skew(config, task, alpha)
 
-    strategies = [] if baselines_only else [("fedavg", {"name": "fedavg", "mu": None})]
+    strategies: list[tuple[str, dict]] = []
     if not baselines_only:
-        strategies += [(f"fedprox_mu{mu}", {"name": "fedprox", "mu": mu}) for mu in mus]
+        if "fedavg" in strategy_names:
+            strategies.append(("fedavg", {"name": "fedavg", "mu": None}))
+        if "fedprox" in strategy_names:
+            strategies += [(f"fedprox_mu{mu}", {"name": "fedprox", "mu": mu}) for mu in mus]
+        if "fedadam" in strategy_names:
+            strategies += [
+                (f"fedadam_lr{lr}", {"name": "fedadam", "server_lr": lr}) for lr in server_lrs
+            ]
 
     privacy_variants: list[tuple[str, dict]] = []
     if privacy_mode in ("off", "both"):
@@ -296,6 +309,16 @@ def main() -> int:
     parser.add_argument(
         "--mus", nargs="+", type=float, default=[0.001, 0.01, 0.1], help="FedProx mu"
     )
+    parser.add_argument(
+        "--strategies",
+        nargs="+",
+        choices=["fedavg", "fedprox", "fedadam"],
+        default=["fedavg", "fedprox"],
+        help="federated strategies to run",
+    )
+    parser.add_argument(
+        "--server-lrs", nargs="+", type=float, default=[0.01], help="FedAdam server_lr"
+    )
     parser.add_argument("--alpha", type=float, default=0.3, help="Dirichlet alpha of label skew")
     parser.add_argument(
         "--baselines-only",
@@ -323,7 +346,11 @@ def main() -> int:
     for task in args.tasks:
         settings = {"seeds": args.seeds, "rounds": args.rounds, "privacy_mode": args.privacy_mode}
         if not args.baselines_only:
-            settings.update({"mus": args.mus, "alpha": args.alpha})
+            settings.update({"strategies": args.strategies, "alpha": args.alpha})
+            if "fedprox" in args.strategies:
+                settings["mus"] = args.mus
+            if "fedadam" in args.strategies:
+                settings["server_lrs"] = args.server_lrs
         if args.privacy_mode != "off":
             settings.update(
                 {
@@ -344,6 +371,8 @@ def main() -> int:
             clip_norm=args.clip_norm,
             base_noise_std=args.base_noise_std,
             secagg_enabled=not args.no_secagg,
+            strategy_names=tuple(args.strategies),
+            server_lrs=tuple(args.server_lrs),
         )
         _write(args.out / task, task, runs, settings)
         print((args.out / task / "report.md").read_text())

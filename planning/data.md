@@ -365,3 +365,58 @@ the term as its own step, `w ← w − learning_rate · mu · (w − w_global)`,
 (`cfl.core.strategy.proximal_step`, used by `cfl.simulation.trainer`, the tabular TaskSpec and
 the independent client; `planning/api-spec.md`, section 7). `backend/tests/test_text_spec.py`
 checks that a tiny mu stays close to FedAvg, which failed with the old implementation.
+
+### Text: FedAdam
+
+FedAdam (Reddi et al., 2021; `cfl.core.strategy.FedAdam`) leaves client training as in FedAvg
+and replaces the server's average with one Adam step on the averaged update, with
+beta1 0.9, beta2 0.99 and tau 1e-3. Its server learning rate has to be chosen, so it was screened
+first with the same seeds, partitions and 20 rounds as above:
+
+```bash
+python backend/scripts/run_comparison.py --tasks text --strategies fedadam \
+    --server-lrs 0.001 0.003 0.01 0.03 0.1 --out results/fedadam_sweep
+```
+
+| F1 (mean ± SD) | server_lr 0.001 | 0.003 | 0.01 | 0.03 | 0.1 |
+|---|---:|---:|---:|---:|---:|
+| IID | 0.466 ± 0.145 | 0.766 ± 0.042 | 0.836 ± 0.017 | **0.868 ± 0.016** | 0.859 ± 0.007 |
+| Label skew | 0.034 ± 0.060 | 0.010 ± 0.017 | 0.394 ± 0.092 | **0.828 ± 0.005** | 0.846 ± 0.005 |
+
+Below 0.01 the server steps are too small to train the model in 20 rounds. At 0.1 the F1 under
+label skew is slightly higher, but ROC-AUC (0.952) and PR-AUC (0.814) drop below every other
+federated case, so 0.03 was chosen. Files: `results/fedadam_sweep/text/`. Like the client
+tuning above, the choice uses the held-out test set, which is a limitation.
+
+FedAdam with server_lr 0.03 was then added to the comparison of the previous section
+(`python backend/scripts/run_comparison.py --tasks text --strategies fedavg fedprox fedadam
+--server-lrs 0.03`). The FedAvg, FedProx and baseline rows reproduced the table above exactly.
+
+| Case | F1 | ROC-AUC | PR-AUC | Accuracy | Precision | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| FedAvg, IID | 0.868 ± 0.011 | 0.988 ± 0.001 | 0.940 ± 0.015 | 0.965 ± 0.003 | 0.820 | 0.924 |
+| FedAdam, IID | 0.868 ± 0.016 | 0.985 ± 0.001 | 0.906 ± 0.012 | 0.967 ± 0.005 | 0.868 | 0.868 |
+| FedAvg, label skew | 0.745 ± 0.047 | 0.978 ± 0.005 | 0.883 ± 0.030 | 0.944 ± 0.008 | 0.885 | 0.646 |
+| FedAdam, label skew | **0.828 ± 0.005** | 0.981 ± 0.002 | 0.895 ± 0.017 | 0.958 ± 0.001 | 0.871 | 0.789 |
+| Centralized | 0.854 ± 0.011 | 0.985 ± 0.002 | 0.924 ± 0.024 | 0.961 ± 0.003 | 0.820 | 0.891 |
+
+Mean F1 of the global model every second round:
+
+| Round | 1 | 3 | 5 | 7 | 9 | 11 | 13 | 15 | 17 | 19 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| FedAvg, label skew | 0.00 | 0.08 | 0.26 | 0.39 | 0.49 | 0.57 | 0.65 | 0.69 | 0.71 | 0.74 |
+| FedAdam, label skew | 0.08 | 0.00 | 0.02 | 0.12 | 0.31 | 0.56 | 0.76 | 0.82 | 0.83 | 0.82 |
+
+- **IID:** FedAdam reaches the same F1 as FedAvg (0.868) with a different balance: higher
+  precision, lower recall, and a lower PR-AUC (0.906 vs 0.940).
+- **Label skew:** FedAdam is the only method so far that closes most of the gap to IID training:
+  F1 0.828 against 0.745 for FedAvg and every FedProx mu, close to centralized (0.854), with a
+  far smaller spread over seeds (± 0.005 vs ± 0.047). The gain is recall (0.65 to 0.79) at about
+  the same precision, i.e. fewer missed spam messages.
+- **Why:** under label skew the averaged update points the same way round after round but is
+  small, so FedAvg is still climbing at round 20. FedAdam's momentum and per-parameter scaling
+  take larger steps in that direction and level off by round 15. It is slower in the first rounds
+  (m and v start at zero). With more rounds FedAvg may narrow the gap; these runs use 20 rounds
+  for every method.
+- FedAdam keeps its server state (m, v) next to every global model version, so a coordinator
+  restart gives the same result (`backend/tests/test_fedadam.py`).
