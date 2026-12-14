@@ -17,11 +17,12 @@ The privacy extension adds two capabilities:
 
 from __future__ import annotations
 
-import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
 import torch
+
+from cfl.core.privacy import local_steps
 
 StateDict = dict[str, torch.Tensor]
 
@@ -57,6 +58,13 @@ class Strategy(ABC):
         (already an average, since the trust weights sum to 1). By default it is added to the
         global model; a strategy with server state turns it into its own step."""
         return delta_sum(global_weights, [delta]), state
+
+    def privacy_delta_scale(
+        self, updates: list[ClientUpdate], trust_weights: dict[str, float] | None
+    ) -> float:
+        """Privacy extension: factor the summed client delta is multiplied by before it is
+        applied. 1.0 except for FedNova, whose clients send step-normalized deltas."""
+        return 1.0
 
     def client_config(self) -> dict:
         return {}
@@ -237,9 +245,11 @@ class FedNova(Strategy):
         w_next = w + tau_eff * sum(p_i * (w_i - w) / tau_i)
 
     tau_i is derived from the round config every client receives and from the sample count it
-    reports, so clients need no change. When every client runs the same number of steps (equal
-    partitions), FedNova gives the same model as FedAvg. Non-float tensors (counters) take the
-    sample-weighted average, as in FedAvg.
+    reports. With the privacy extension the server only sees the sum of the client deltas, so
+    each client divides its own delta by tau_i (`normalize_delta_by_steps` in the round config)
+    and the server multiplies the sum by tau_eff (`privacy_delta_scale`). When every client runs
+    the same number of steps (equal partitions), FedNova gives the same model as FedAvg.
+    Non-float tensors (counters) take the sample-weighted average, as in FedAvg.
     """
 
     name = "fednova"
@@ -253,7 +263,34 @@ class FedNova(Strategy):
         self.batch_size = batch_size
 
     def local_steps(self, num_samples: int) -> int:
-        return self.local_epochs * math.ceil(num_samples / self.batch_size)
+        return local_steps(num_samples, self.local_epochs, self.batch_size)
+
+    def client_config(self) -> dict:
+        # Only read with the privacy extension (cfl.core.privacy.normalize_by_local_steps).
+        return {"normalize_delta_by_steps": True}
+
+    def privacy_delta_scale(
+        self, updates: list[ClientUpdate], trust_weights: dict[str, float] | None
+    ) -> float:
+        """With privacy on, the server sees only sum(alpha_i * delta_i / tau_i), each client
+        having divided its own delta by its step count; the trust weights alpha_i take the
+        place of p_i. Return tau_eff = sum(alpha_i * tau_i) over the clients in the sum, with
+        the alpha_i renormalized to 1 as the aggregator does for the deltas."""
+        if not updates:
+            raise ValueError("cannot aggregate an empty list of updates")
+        if trust_weights is None:
+            raise ValueError("FedNova with the privacy extension needs the trust weights")
+        missing = [u.client_id for u in updates if u.client_id not in trust_weights]
+        if missing:
+            raise ValueError(f"no trust weight for {missing}")
+        alphas = [trust_weights[u.client_id] for u in updates]
+        total = sum(alphas)
+        if total <= 0:
+            raise ValueError("trust weights must sum to a positive value")
+        return sum(
+            a / total * self.local_steps(u.num_samples)
+            for a, u in zip(alphas, updates, strict=True)
+        )
 
     def aggregate(self, global_weights: StateDict, updates: list[ClientUpdate]) -> StateDict:
         average = weighted_average(updates)  # also checks counts and parameter names

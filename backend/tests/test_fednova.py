@@ -1,4 +1,5 @@
-"""FedNova: the normalized averaging step, the run config and full runs against FedAvg."""
+"""FedNova: the normalized averaging step, the run config, the privacy extension and full runs
+against FedAvg."""
 
 from __future__ import annotations
 
@@ -7,13 +8,17 @@ from pathlib import Path
 import pytest
 import torch
 from pydantic import ValidationError
+from test_aggregator import RUN, Round, _aggregator, _perturbed
 from test_fault_injection import CLIENTS, _write_split
 
-from cfl.coordinator.aggregator import global_model_key
+from cfl.coordinator.aggregator import RoundInput, global_model_key
 from cfl.coordinator.config import RunConfig
 from cfl.coordinator.coordinator import round_config
+from cfl.coordinator.state import RoundState
 from cfl.coordinator.state_store import RunStatus
-from cfl.core.serialization import bytes_to_state_dict
+from cfl.core.privacy import normalize_by_local_steps, quantize_state_dict
+from cfl.core.secagg import KeyPair, apply_masks, generate_self_mask_seed, round_context
+from cfl.core.serialization import bytes_to_state_dict, state_dict_to_bytes
 from cfl.core.strategy import ClientUpdate, FedAvg, FedNova, build_strategy
 from cfl.simulation.runner import run_simulation
 
@@ -93,7 +98,8 @@ def test_build_strategy_and_client_side():
     assert isinstance(strategy, FedNova) and strategy.name == "fednova"
     assert (strategy.local_epochs, strategy.batch_size) == (2, 32)
     assert not strategy.has_server_state
-    assert strategy.client_config() == {}  # clients train exactly as in FedAvg
+    # clients train exactly as in FedAvg; the flag is only read with the privacy extension
+    assert strategy.client_config() == {"normalize_delta_by_steps": True}
 
 
 # --- run config ---------------------------------------------------------------------------
@@ -137,9 +143,108 @@ def test_settings_of_other_strategies_are_refused(strategy):
         RunConfig.model_validate(_config_dict(strategy))
 
 
-def test_fednova_with_privacy_is_refused():
-    with pytest.raises(ValidationError, match="fednova does not support privacy"):
-        RunConfig.model_validate(_config_dict({"name": "fednova"}, {"enabled": True}))
+def test_fednova_with_privacy_is_a_valid_config():
+    privacy = {"enabled": True, "secagg_enabled": True}
+    config = RunConfig.model_validate(_config_dict({"name": "fednova"}, privacy))
+    assert round_config(config)["normalize_delta_by_steps"] is True
+
+
+# --- with the privacy extension ----------------------------------------------------------
+
+
+def test_client_divides_its_delta_by_its_local_steps_only_when_asked():
+    delta = {"w": torch.tensor([4.0, -8.0]), "count": torch.tensor([3])}
+    fedavg_config = {"local_epochs": 2, "batch_size": 10}
+    assert normalize_by_local_steps(delta, fedavg_config, 25) is delta
+    config = {**fedavg_config, "normalize_delta_by_steps": True}  # 2 x ceil(25 / 10) = 6 steps
+    out = normalize_by_local_steps(delta, config, 25)
+    assert torch.allclose(out["w"], torch.tensor([4.0, -8.0]) / 6)
+    assert torch.equal(out["count"], delta["count"])
+
+
+def test_privacy_delta_scale_is_the_trust_weighted_step_count():
+    strategy = FedNova(local_epochs=1, batch_size=4)
+    updates = [_update("a", [0.0, 0.0], 10), _update("b", [0.0, 0.0], 4)]  # 3 and 1 steps
+    # the trust weights are renormalized over the clients in the sum (a dropout left 0.8)
+    assert strategy.privacy_delta_scale(updates, {"a": 0.6, "b": 0.2, "c": 0.2}) == (
+        pytest.approx(0.75 * 3 + 0.25 * 1)
+    )
+    with pytest.raises(ValueError, match="trust weights"):
+        strategy.privacy_delta_scale(updates, None)
+    with pytest.raises(ValueError, match="no trust weight"):
+        strategy.privacy_delta_scale(updates, {"a": 1.0})
+    assert FedAvg().privacy_delta_scale(updates, None) == 1.0
+
+
+def _privacy_round(r: Round, deltas: dict, samples: dict, alphas: dict, secagg: bool):
+    """Clients upload trust-weighted deltas, as with privacy.enabled; with SecAgg+ quantized
+    and masked so that only their sum can be recovered."""
+    ids = sorted(deltas)
+    ctx = round_context(RUN, 1)
+    keys = {cid: KeyPair.generate() for cid in ids}
+    public = {cid: k.public_bytes for cid, k in keys.items()}
+    seeds = {cid: generate_self_mask_seed() for cid in ids}
+    for cid in ids:
+        payload = deltas[cid]
+        if secagg:
+            payload = apply_masks(
+                quantize_state_dict(payload), cid, keys[cid], ids, public, ctx, seeds[cid]
+            )
+        r.upload(cid, data=state_dict_to_bytes(payload), num_samples=samples[cid])
+    base = r.input()
+    extra = {"secagg_self_seeds": seeds, "secagg_surviving_public_keys": public} if secagg else {}
+    return RoundInput(
+        **{
+            **base.__dict__,
+            "privacy_delta": True,
+            "secagg_enabled": secagg,
+            "trust_weights": alphas,
+            **extra,
+        }
+    )
+
+
+@pytest.mark.parametrize("secagg", [False, True], ids=["dp_only", "secagg"])
+def test_privacy_round_gives_the_fednova_model(secagg):
+    """Without clipping and noise, and with trust weights equal to the sample shares, the
+    privacy path (clients normalize, server rescales the sum) must give the same model as
+    FedNova on the client models."""
+    r = Round()
+    g0 = bytes_to_state_dict(r.store.get(r.input_key))
+    samples = {"a": 30, "b": 10, "c": 60}  # batch_size 8: 4, 2 and 8 local steps
+    models = {cid: _perturbed(i + 1) for i, cid in enumerate(samples)}
+    alphas = {cid: n / 100 for cid, n in samples.items()}
+    config = {"local_epochs": 1, "batch_size": 8, "normalize_delta_by_steps": True}
+    deltas = {}
+    for cid, w in models.items():
+        delta = {k: w[k] - g0[k] for k in g0}
+        delta = normalize_by_local_steps(delta, config, samples[cid])
+        deltas[cid] = {k: v * alphas[cid] for k, v in delta.items()}
+
+    strategy = FedNova(local_epochs=1, batch_size=8)
+    round_input = _privacy_round(r, deltas, samples, alphas, secagg)
+    result = _aggregator(r.store, strategy=strategy).aggregate(round_input)
+    assert result.state is RoundState.DONE
+
+    expected = strategy.aggregate(
+        g0, [ClientUpdate(cid, w, samples[cid]) for cid, w in models.items()]
+    )
+    fedavg = FedAvg().aggregate(
+        g0, [ClientUpdate(cid, w, samples[cid]) for cid, w in models.items()]
+    )
+    out = bytes_to_state_dict(r.store.get(result.output_key))
+    for k in g0:
+        torch.testing.assert_close(out[k], expected[k], atol=1e-6, rtol=1e-5)
+    assert not torch.allclose(out["fc1.weight"], fedavg["fc1.weight"], atol=1e-4)
+
+
+def test_fednova_run_with_secagg_and_dp_completes(tmp_path):
+    repo_root = _repo(tmp_path, [8, 16, 40, 24])
+    privacy = {"enabled": True, "clip_norm": 2.0, "base_noise_std": 0.005, "secagg_enabled": True}
+    config = RunConfig.model_validate(_config_dict({"name": "fednova"}, privacy))
+    result = run_simulation(config, repo_root=repo_root)
+    assert result.run.status is RunStatus.COMPLETED and result.run.model_version == 3
+    assert sorted(result.verified_by) == CLIENTS
 
 
 # --- full runs ----------------------------------------------------------------------------
