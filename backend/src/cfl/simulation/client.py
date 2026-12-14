@@ -89,6 +89,16 @@ class SimulatedClient:
         )
         return response.accepted
 
+    def _trained_weights(
+        self,
+        task: TaskAssignment,
+        local_weights: dict[str, torch.Tensor],
+        global_weights: dict[str, torch.Tensor],
+    ) -> dict[str, torch.Tensor]:
+        """The result of local training that the client goes on to upload. An honest client
+        returns it unchanged; cfl.simulation.attacks overrides this."""
+        return local_weights
+
     def _apply_privacy(
         self,
         task: TaskAssignment,
@@ -259,7 +269,8 @@ class SimulatedClient:
         metrics = {**stats, "train_s": train_s}
         metrics |= {f"val_{k}_before": v for k, v in before.items()}
         metrics |= {f"val_{k}_after": v for k, v in after.items()}
-        payload = self._apply_privacy(task, model.state_dict(), global_weights)
+        trained = self._trained_weights(task, model.state_dict(), global_weights)
+        payload = self._apply_privacy(task, trained, global_weights)
 
         if task.secagg_threshold is not None:
             kp = KeyPair.generate()

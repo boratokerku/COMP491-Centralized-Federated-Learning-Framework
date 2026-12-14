@@ -13,6 +13,7 @@ from cfl.coordinator.intake import UpdateIntake
 from cfl.coordinator.state_store import InMemoryStateStore, RoundRecord, RunRecord, StateStore
 from cfl.core.store import InMemoryModelStore, ModelStore
 from cfl.db.state_store import PostgresStateStore
+from cfl.simulation.attacks import Attack, PoisonedClient
 from cfl.simulation.client import SimulatedClient
 from cfl.simulation.transport import InMemoryTransport
 from cfl.tasks.registry import get_task
@@ -33,9 +34,15 @@ def run_simulation(
     state: InMemoryStateStore | PostgresStateStore | None = None,
     on_round_closed: Callable[[RoundRecord, StateStore], None] | None = None,
     max_steps: int = 100_000,
+    attackers: dict[str, Attack] | None = None,
 ) -> SimulationResult:
+    """`attackers` turns the named clients (client_0, ...) into malicious ones."""
     if config.run.mode != "simulation":
         raise ValueError("run_simulation needs run.mode = simulation")
+    attackers = attackers or {}
+    client_ids = [f"client_{i}" for i in range(config.task.num_clients)]
+    if unknown := sorted(set(attackers) - set(client_ids)):
+        raise ValueError(f"unknown attacker ids {unknown}")
     state = state if state is not None else InMemoryStateStore()
     models = models if models is not None else InMemoryModelStore()
     coordinator = Coordinator(state, models, repo_root=repo_root)
@@ -45,12 +52,11 @@ def run_simulation(
     run = coordinator.start_run(config)
     task = get_task(config.task.name)
     partitions = repo_root / config.task.data_dir / "partitions" / task.dataset
-    clients = [
-        SimulatedClient(
-            f"client_{i}", transport, task, partitions / f"client_{i}", seed=config.run.seed + i
-        )
-        for i in range(config.task.num_clients)
-    ]
+    clients = []
+    for i, client_id in enumerate(client_ids):
+        args = (client_id, transport, task, partitions / client_id, config.run.seed + i)
+        attack = attackers.get(client_id)
+        clients.append(PoisonedClient(*args, attack) if attack else SimulatedClient(*args))
     for client in clients:
         client.register()
 
