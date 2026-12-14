@@ -1,8 +1,8 @@
-"""Compare FedAvg, FedProx, FedAdam, FedNova, centralized and local-only training on the same
-held-out test set.
+"""Compare FedAvg, FedProx, FedAdam, FedNova, FedMedian, centralized and local-only training on
+the same held-out test set.
 
 For each task and seed:
-    fedavg / fedprox (mu) / fedadam (server_lr) / fednova
+    fedavg / fedprox (mu) / fedadam (server_lr) / fednova / fedmedian
                             IID partitions, in local simulation mode (--strategies picks which)
     the same on label_skew  non-IID clients from a Dirichlet split of the same rows
     centralized             one model on all clients' training data together
@@ -196,6 +196,8 @@ def compare(
             ]
         if "fednova" in strategy_names:
             strategies.append(("fednova", {"name": "fednova", "mu": None}))
+        if "fedmedian" in strategy_names:
+            strategies.append(("fedmedian", {"name": "fedmedian", "mu": None}))
 
     privacy_variants: list[tuple[str, dict]] = []
     if privacy_mode in ("off", "both"):
@@ -314,7 +316,7 @@ def main() -> int:
     parser.add_argument(
         "--strategies",
         nargs="+",
-        choices=["fedavg", "fedprox", "fedadam", "fednova"],
+        choices=["fedavg", "fedprox", "fedadam", "fednova", "fedmedian"],
         default=["fedavg", "fedprox"],
         help="federated strategies to run",
     )
