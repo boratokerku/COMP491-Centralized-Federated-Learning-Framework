@@ -36,7 +36,7 @@ Produced by `Coordinator.round_config`; clients must not add their own hyperpara
 
 | Key | Meaning |
 |---|---|
-| `strategy` | `fedavg`, `fedprox`, `fedadam` or `fednova` (FedAdam and FedNova change only the server side) |
+| `strategy` | `fedavg`, `fedprox`, `fedadam`, `fednova` or `fedmedian` (FedAdam, FedNova and FedMedian change only the server side; FedMedian cannot be combined with the privacy extension) |
 | `local_epochs`, `batch_size`, `learning_rate`, `weight_decay` | Local training settings (Adam optimizer) |
 | `proximal_mu` | FedProx coefficient; `0.0` for FedAvg. When > 0, apply the gradient step of `(mu/2)·‖w − w_global‖²` after each optimizer step, `w ← w − lr·mu·(w − w_global)` (`cfl.core.strategy.proximal_step`); report it in `train_loss` (`proximal_term`). |
 | `class_weights` | `[w_negative, w_positive]` for the cross-entropy loss, fixed for the whole federation |
