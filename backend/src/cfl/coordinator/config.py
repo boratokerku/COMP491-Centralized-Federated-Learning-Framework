@@ -140,10 +140,6 @@ class RunConfig(_Strict):
             and self.rounds.min_participants < 2
         ):
             raise ValueError("secagg_enabled requires rounds.min_participants >= 2")
-        if self.privacy.enabled and self.strategy.name == "fednova":
-            # With privacy on the server only sees the sum of the client deltas, so it cannot
-            # divide each one by that client's local step count.
-            raise ValueError("fednova does not support privacy.enabled")
         return self
 
     def build_strategy(self) -> Strategy:

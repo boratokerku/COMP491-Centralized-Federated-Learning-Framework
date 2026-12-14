@@ -917,6 +917,9 @@ class Coordinator:
                 secagg_dropped_keys=secagg_dropped_keys,
                 secagg_surviving_public_keys=secagg_surviving_pks,
                 secagg_weight_scale=secagg_weight_scale,
+                trust_weights=params.trust_weights
+                if config.privacy.enabled and params is not None
+                else None,
                 cleanup_updates=False,  # cleaned up after DB commit for crash-resume safety
             )
         )

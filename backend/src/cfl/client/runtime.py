@@ -33,7 +33,13 @@ import torch
 from cfl.client.http import GatewayHTTPError, GatewayUnavailable
 from cfl.core.artifact import verify_artifact
 from cfl.core.contract import ModelContract
-from cfl.core.privacy import add_dp_noise, clip_delta, quantize_state_dict, scale_by_trust
+from cfl.core.privacy import (
+    add_dp_noise,
+    clip_delta,
+    normalize_by_local_steps,
+    quantize_state_dict,
+    scale_by_trust,
+)
 from cfl.core.secagg import (
     KeyPair,
     ShamirShare,
@@ -308,6 +314,7 @@ class ClientRuntime:
         if task.sigma_t is not None and task.sigma_t > 0:
             rng = torch.Generator().manual_seed(self.seed * 100_003 + task.round_id + 17)
             delta = add_dp_noise(delta, task.sigma_t, rng)
+        delta = normalize_by_local_steps(delta, task.config, len(self.train_data[1]))
         if task.trust_weight is not None:
             delta = scale_by_trust(delta, task.trust_weight)
         return delta

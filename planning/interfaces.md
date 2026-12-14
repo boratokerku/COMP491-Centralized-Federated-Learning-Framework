@@ -36,10 +36,11 @@ Produced by `Coordinator.round_config`; clients must not add their own hyperpara
 
 | Key | Meaning |
 |---|---|
-| `strategy` | `fedavg` or `fedprox` |
+| `strategy` | `fedavg`, `fedprox`, `fedadam` or `fednova` (FedAdam and FedNova change only the server side) |
 | `local_epochs`, `batch_size`, `learning_rate`, `weight_decay` | Local training settings (Adam optimizer) |
 | `proximal_mu` | FedProx coefficient; `0.0` for FedAvg. When > 0, apply the gradient step of `(mu/2)·‖w − w_global‖²` after each optimizer step, `w ← w − lr·mu·(w − w_global)` (`cfl.core.strategy.proximal_step`); report it in `train_loss` (`proximal_term`). |
 | `class_weights` | `[w_negative, w_positive]` for the cross-entropy loss, fixed for the whole federation |
+| `normalize_delta_by_steps` | Only sent for FedNova; only used with the privacy extension. After the DP noise and before the trust weight, divide every float tensor of the delta by the local step count `local_epochs · ⌈n / batch_size⌉`, with `n` the reported `num_samples` (`cfl.core.privacy.normalize_by_local_steps`). |
 
 ## 4. Metric names
 

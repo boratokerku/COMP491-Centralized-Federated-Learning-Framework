@@ -431,9 +431,10 @@ Used when `TaskAssignment` carries privacy parameters (`clip_norm`, `sigma_t`, `
 1. Train locally on global model $w^t$ to obtain $w_i$ (using FedProx when `proximal_mu > 0`).
 2. Compute and clip delta: $\Delta w_i = \text{Clip}(w_i - w^t, C)$ using global $L_2$ norm bound `clip_norm`.
 3. Add calibrated Gaussian DP noise: $\Delta w_i' = \Delta w_i + \eta_i$, $\eta_i \sim \mathcal{N}(0, \sigma_t^2 I)$.
-4. Scale by coordinator-assigned metadata trust weight: $\tilde{w}_i = \alpha_i^t \Delta w_i'$.
-5. **DP-only mode (`secagg_threshold == null`):** upload `float32` $\tilde{w}_i$ via `POST /update`.
-6. **SecAgg+ mode (`secagg_threshold != null`):** quantize $\tilde{w}_i$ to `int64` fixed-point ($\text{scale}=2^{24}, M=2^{48}$), run the key exchange and unmasking steps below, and upload the masked `int64` safetensors payload $\hat{w}_i$ via `POST /update`.
+4. **FedNova only** (`config.normalize_delta_by_steps`): divide by the local step count $\tau_i = \text{local\_epochs} \cdot \lceil n_i / \text{batch\_size} \rceil$; the server multiplies the sum by $\tau_{\text{eff}} = \sum_i \alpha_i^t \tau_i$.
+5. Scale by coordinator-assigned metadata trust weight: $\tilde{w}_i = \alpha_i^t \Delta w_i'$.
+6. **DP-only mode (`secagg_threshold == null`):** upload `float32` $\tilde{w}_i$ via `POST /update`.
+7. **SecAgg+ mode (`secagg_threshold != null`):** quantize $\tilde{w}_i$ to `int64` fixed-point ($\text{scale}=2^{24}, M=2^{48}$), run the key exchange and unmasking steps below, and upload the masked `int64` safetensors payload $\hat{w}_i$ via `POST /update`.
 
 #### `POST /rounds/{round_id}/keys` & `GET /rounds/{round_id}/keys?run_id=<uuid>`
 - **Access:** clients `SELECTED` for `round_id` while the round is `COLLECTING` (`403 not_selected`, `404 unknown_round`, `409 secagg_state_error`, `422 round_id_mismatch`).

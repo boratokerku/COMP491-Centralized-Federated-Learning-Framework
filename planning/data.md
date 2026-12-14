@@ -526,3 +526,48 @@ Label-skew clients (batch size 64, one local epoch):
   with the privacy extension.
 - These are 4 clients and one label-skew split (Dirichlet alpha 0.3); the effect depends on how
   different the client sizes are.
+
+### Text: FedNova with the privacy extension
+
+With privacy on the server only sees the sum of the client deltas, so FedNova's division by
+each client's step count moves to the clients: after clipping and DP noise, each client divides
+its delta by tau_i (`normalize_delta_by_steps` in the round config,
+`cfl.core.privacy.normalize_by_local_steps`), then applies its trust weight alpha_i. The server
+unmasks the sum and multiplies it by tau_eff = sum(alpha_i x tau_i), computed from the reported
+sample counts it already sees. The trust weights take the place of the sample shares p_i, as
+they do for FedAvg with privacy. The division happens after the noise, so the privacy guarantee
+is unchanged (post-processing). Without clipping and noise this path gives exactly the FedNova
+model (`backend/tests/test_fednova.py`).
+
+```bash
+python backend/scripts/run_comparison.py --tasks text --strategies fedavg fednova \
+    --privacy-mode both --out results/fednova_privacy
+```
+
+Same settings as the FedAdam privacy runs (clip 2.0, base noise 0.005, SecAgg+, 3 seeds,
+20 rounds); the FedAvg rows reproduced them exactly. FedAdam rows from the previous section.
+
+| F1 (mean ± SD) | IID, privacy off | IID, privacy on | Label skew, off | Label skew, on |
+|---|---:|---:|---:|---:|
+| FedAvg | 0.868 ± 0.011 | 0.695 ± 0.057 | 0.745 ± 0.047 | 0.032 ± 0.056 |
+| FedNova | 0.868 ± 0.011 | 0.695 ± 0.057 | 0.823 ± 0.023 | 0.085 ± 0.122 |
+| FedAdam, server_lr 0.03 | 0.868 ± 0.016 | 0.885 ± 0.006 | 0.828 ± 0.005 | 0.710 ± 0.040 |
+| FedAdam, server_lr 0.1 | 0.859 ± 0.007 | 0.884 ± 0.011 | 0.846 ± 0.005 | 0.829 ± 0.018 |
+
+PR-AUC with privacy on, label skew: FedAvg 0.494, FedNova 0.538, FedAdam (0.1) 0.870.
+Full metrics: `results/fednova_privacy/text/`.
+
+- **IID:** equal step counts, so tau_eff / tau_i = 1 and FedNova is FedAvg, with or without
+  privacy.
+- **Label skew:** FedNova does not prevent the collapse under privacy (F1 0.085 against 0.032
+  for FedAvg); the model still predicts almost only ham.
+- **Why:** FedNova corrects *which direction* the clients pull the model (a client that runs more
+  steps should not count more), not *how far* the model moves. With privacy on, clipping already
+  cuts every client's delta to the same norm (2.0 over about a million parameters), whatever its
+  number of steps, so the imbalance FedNova removes is mostly gone, and the dividing by tau_i then
+  favours the smallest clients. What breaks FedAvg here is the step size: the clipped, noised
+  sum is too small to train the model in 20 rounds. FedAdam fixes that with momentum and
+  per-parameter scaling, FedNova does not.
+- **Conclusion for the three strategies:** without privacy, FedNova and FedAdam both close most
+  of the label-skew gap (0.823 and 0.828 vs 0.745), FedNova without a setting to tune. With
+  privacy, only FedAdam keeps a useful model (0.829 at server_lr 0.1).

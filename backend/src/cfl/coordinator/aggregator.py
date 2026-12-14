@@ -81,6 +81,7 @@ class RoundInput:
     secagg_dropped_keys: dict[str, X25519PrivateKey] | None = None
     secagg_surviving_public_keys: dict[str, bytes] | None = None
     secagg_weight_scale: float = 1.0  # re-normalizes surviving α_i sum back to 1.0 after dropouts
+    trust_weights: dict[str, float] | None = None  # α_i of the round (FedNova rescaling)
     secagg_modulus: int = DEFAULT_MODULUS
     secagg_scale: float = DEFAULT_SCALE
     cleanup_updates: bool = False
@@ -259,6 +260,11 @@ class Aggregator:
             return self.strategy.aggregate_with_state(global_weights, accepted, server_state)
         # Privacy extension: clients upload trust-weighted deltas (masked with SecAgg+).
         deltas = self._privacy_deltas(r, accepted)
+        scale = self.strategy.privacy_delta_scale(accepted, r.trust_weights)
+        if scale != 1.0:
+            deltas = [
+                {k: v * scale if v.is_floating_point() else v for k, v in d.items()} for d in deltas
+            ]
         if not self.strategy.has_server_state:
             return delta_sum(global_weights, deltas), server_state
         total = {

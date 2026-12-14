@@ -118,6 +118,22 @@ def scale_by_trust(delta: StateDict, alpha: float) -> StateDict:
     return {name: tensor * alpha for name, tensor in delta.items()}
 
 
+def local_steps(num_samples: int, local_epochs: int, batch_size: int) -> int:
+    """Optimizer steps of one round of local training: local_epochs x ceil(n / batch_size)."""
+    return local_epochs * math.ceil(num_samples / batch_size)
+
+
+def normalize_by_local_steps(delta: StateDict, config: dict, num_samples: int) -> StateDict:
+    """FedNova with the privacy extension: when the round config sets
+    `normalize_delta_by_steps`, divide the (clipped, noised) delta by this client's number of
+    local steps, so the server can rescale the sum by the effective step count. A no-op
+    otherwise. It runs after the DP noise, so it does not change the privacy guarantee."""
+    if not config.get("normalize_delta_by_steps"):
+        return delta
+    steps = local_steps(num_samples, config["local_epochs"], config["batch_size"])
+    return {k: v / steps if v.is_floating_point() else v for k, v in delta.items()}
+
+
 # ---------------------------------------------------------------------------
 # 4. Fixed-point quantization for SecAgg
 # ---------------------------------------------------------------------------
