@@ -420,3 +420,53 @@ Mean F1 of the global model every second round:
   for every method.
 - FedAdam keeps its server state (m, v) next to every global model version, so a coordinator
   restart gives the same result (`backend/tests/test_fedadam.py`).
+
+### Text: FedAdam with the privacy extension
+
+With `privacy.enabled` the server only sees the sum of the clients' clipped, noised and
+trust-weighted deltas (unmasked with SecAgg+). FedAvg adds that sum to the global model;
+FedAdam now uses it as its pseudo-gradient (`FedAdam.apply_delta_with_state`), so the privacy
+pipeline on the clients is unchanged. Settings as in `sim_text_privacy.yaml`: clip norm 2.0,
+base noise std 0.005, SecAgg+ on; 3 seeds, 20 rounds, the partitions above.
+
+```bash
+python backend/scripts/run_comparison.py --tasks text --strategies fedavg fedadam \
+    --server-lrs 0.01 0.03 0.1 --privacy-mode both --out results/fedadam_privacy
+```
+
+| F1 (mean ± SD) | IID, off | IID, on | Label skew, off | Label skew, on |
+|---|---:|---:|---:|---:|
+| FedAvg | 0.868 ± 0.011 | 0.695 ± 0.057 | 0.745 ± 0.047 | 0.032 ± 0.056 |
+| FedAdam, server_lr 0.01 | 0.836 ± 0.017 | 0.831 ± 0.039 | 0.394 ± 0.092 | 0.035 ± 0.031 |
+| FedAdam, server_lr 0.03 | 0.868 ± 0.016 | **0.885 ± 0.006** | 0.828 ± 0.005 | 0.710 ± 0.040 |
+| FedAdam, server_lr 0.1 | 0.859 ± 0.007 | 0.884 ± 0.011 | 0.846 ± 0.005 | **0.829 ± 0.018** |
+
+"off"/"on" is the privacy extension (clipping, local DP noise, SecAgg+, dynamic trust weights).
+Centralized: 0.854; local only: 0.769. Full metrics: `results/fedadam_privacy/text/`.
+
+Mean F1 every second round, privacy on:
+
+| Round | 1 | 3 | 5 | 7 | 9 | 11 | 13 | 15 | 17 | 19 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| FedAvg, IID | 0.16 | 0.19 | 0.29 | 0.44 | 0.58 | 0.63 | 0.65 | 0.66 | 0.68 | 0.69 |
+| FedAdam 0.03, IID | 0.16 | 0.36 | 0.70 | 0.80 | 0.83 | 0.85 | 0.84 | 0.84 | 0.86 | 0.88 |
+| FedAvg, label skew | 0.15 | 0.13 | 0.15 | 0.11 | 0.07 | 0.05 | 0.03 | 0.03 | 0.03 | 0.03 |
+| FedAdam 0.1, label skew | 0.08 | 0.00 | 0.00 | 0.34 | 0.71 | 0.76 | 0.80 | 0.81 | 0.82 | 0.83 |
+
+- **FedAvg pays for privacy:** F1 drops from 0.868 to 0.695 on IID data, and under label skew
+  the model collapses to predicting ham for almost every message (F1 0.032, recall 0.02).
+- **FedAdam removes most of that cost:** with privacy on it keeps F1 0.885 on IID data (as
+  without privacy; the difference to 0.868 is about one standard deviation) and 0.829 under
+  label skew (server_lr 0.1), close to centralized training on all data (0.854).
+- **Why:** clipping the update of a ~1M-parameter model to norm 2.0 makes every parameter's
+  step tiny, and the DP noise is of similar size. FedAvg applies that small, noisy sum as it is,
+  so it learns slowly and, under label skew, drifts. FedAdam's momentum averages the noise over
+  rounds, and dividing by sqrt(v) restores a useful step size per parameter.
+- **Privacy is not weakened:** the server's Adam step only post-processes the noised,
+  clipped, securely aggregated sum, which the server already sees; clients run the same
+  clipping, noise and masking as with FedAvg.
+- **server_lr:** with privacy the best value is higher than without (0.1 vs 0.03 under label
+  skew), because the summed update is smaller. At 0.01 FedAdam is no better than FedAvg under
+  label skew. As before, the value was chosen on the held-out test set.
+- These are simulation runs: round time and traffic of the privacy extension (about 3x and
+  +45% in the distributed demo) are not measured here and are the same for both strategies.

@@ -255,17 +255,22 @@ class Aggregator:
         accepted: list[ClientUpdate],
         server_state: StateDict,
     ) -> tuple[StateDict, StateDict]:
-        if r.secagg_enabled or r.privacy_delta:
-            # Delta aggregation of the privacy extension; the run config does not allow a
-            # strategy with server state together with privacy.
-            if self.strategy.has_server_state:
-                raise ValueError(f"{self.strategy.name} does not support the privacy extension")
-            return self._combine_deltas(r, global_weights, accepted), server_state
-        return self.strategy.aggregate_with_state(global_weights, accepted, server_state)
+        if not (r.secagg_enabled or r.privacy_delta):
+            return self.strategy.aggregate_with_state(global_weights, accepted, server_state)
+        # Privacy extension: clients upload trust-weighted deltas (masked with SecAgg+).
+        deltas = self._privacy_deltas(r, accepted)
+        if not self.strategy.has_server_state:
+            return delta_sum(global_weights, deltas), server_state
+        total = {
+            k: sum((d[k].to(torch.float64) for d in deltas[1:]), deltas[0][k].to(torch.float64))
+            for k in deltas[0]
+        }
+        return self.strategy.apply_delta_with_state(global_weights, total, server_state)
 
-    def _combine_deltas(
-        self, r: RoundInput, global_weights: StateDict, accepted: list[ClientUpdate]
-    ) -> StateDict:
+    def _privacy_deltas(self, r: RoundInput, accepted: list[ClientUpdate]) -> list[StateDict]:
+        """The deltas to add to the global model: the unmasked SecAgg+ sum as a single delta,
+        or each client's DP delta; both rescaled when dropouts left the trust weights short
+        of 1."""
         if r.secagg_enabled:
             ctx = round_context(r.run_id, r.round_id)
             agg_masked = sum_masked([u.weights for u in accepted], modulus=r.secagg_modulus)
@@ -282,11 +287,11 @@ class Aggregator:
             )
             if r.secagg_weight_scale != 1.0:
                 delta_agg = {k: v * r.secagg_weight_scale for k, v in delta_agg.items()}
-            return delta_sum(global_weights, [delta_agg])
+            return [delta_agg]
         deltas = [u.weights for u in accepted]
         if r.secagg_weight_scale != 1.0:
             deltas = [{k: v * r.secagg_weight_scale for k, v in d.items()} for d in deltas]
-        return delta_sum(global_weights, deltas)
+        return deltas
 
     def _load_verified(self, key: str, expected_sha256: str) -> StateDict:
         data = self.store.get(key)

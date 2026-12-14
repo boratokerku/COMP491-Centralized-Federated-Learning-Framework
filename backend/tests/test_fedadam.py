@@ -27,8 +27,11 @@ from cfl.coordinator.config import RunConfig
 from cfl.coordinator.coordinator import round_config
 from cfl.coordinator.state import RoundState
 from cfl.coordinator.state_store import RunStatus
-from cfl.core.serialization import bytes_to_state_dict, sha256
+from cfl.core.privacy import quantize_state_dict
+from cfl.core.secagg import KeyPair, apply_masks, generate_self_mask_seed, round_context
+from cfl.core.serialization import bytes_to_state_dict, sha256, state_dict_to_bytes
 from cfl.core.strategy import ClientUpdate, FedAdam, build_strategy
+from cfl.simulation.runner import run_simulation
 
 # --- the optimizer step -----------------------------------------------------------------
 
@@ -225,10 +228,10 @@ def test_fedadam_config_is_validated():
             RunConfig.model_validate(_config_dict(strategy))
 
 
-def test_fedadam_with_privacy_is_refused_for_now():
-    privacy = {"enabled": True, "secagg_enabled": False}
-    with pytest.raises(ValidationError, match="fedadam does not support privacy"):
-        RunConfig.model_validate(_config_dict({"name": "fedadam", "server_lr": 0.01}, privacy))
+def test_fedadam_with_privacy_is_a_valid_config():
+    privacy = {"enabled": True, "secagg_enabled": True}
+    config = RunConfig.model_validate(_config_dict({"name": "fedadam", "server_lr": 0.01}, privacy))
+    assert config.strategy.name == "fedadam" and config.privacy.secagg_enabled
 
 
 def test_fingerprint_of_existing_strategies_is_unchanged():
@@ -314,3 +317,90 @@ def test_coordinator_crash_during_fedadam_aggregation_gives_the_same_final_model
         return sha256(f.models.get(global_model_key(f.run_id, 3)))
 
     assert final_sha(fed) == final_sha(clean)
+
+
+# --- with the privacy extension ----------------------------------------------------------
+
+
+def test_delta_step_is_the_same_step_as_from_client_models():
+    """The privacy path hands FedAdam the averaged delta instead of the client models; given
+    the same delta it must take exactly the same step."""
+    strategy = FedAdam(server_lr=0.05)
+    w0 = {"w": torch.tensor([0.2, -0.1]), "b": torch.tensor([0.0])}
+    updates = [
+        ClientUpdate("a", {"w": torch.tensor([0.5, 0.3]), "b": torch.tensor([0.1])}, 30),
+        ClientUpdate("b", {"w": torch.tensor([0.1, -0.4]), "b": torch.tensor([-0.2])}, 10),
+    ]
+    from_models, state = strategy.aggregate_with_state(w0, updates, {})
+    average = {k: sum(u.weights[k] * u.num_samples for u in updates) / 40 for k in w0}
+    delta = {k: average[k].double() - w0[k].double() for k in w0}
+    from_delta, state_delta = strategy.apply_delta_with_state(w0, delta, {})
+    for k in w0:
+        assert torch.equal(from_models[k], from_delta[k])
+        assert torch.equal(state[f"m.{k}"], state_delta[f"m.{k}"])
+
+
+def test_stateless_strategies_add_the_privacy_delta():
+    w = {"w": torch.tensor([1.0, 2.0])}
+    new, state = build_strategy("fedavg").apply_delta_with_state(
+        w, {"w": torch.tensor([0.5, -0.5])}, {}
+    )
+    assert torch.equal(new["w"], torch.tensor([1.5, 1.5])) and state == {}
+
+
+def _privacy_round(r: Round, deltas: dict[str, dict], secagg: bool) -> RoundInput:
+    """Clients upload deltas instead of models, as with privacy.enabled; with SecAgg+ they are
+    quantized and masked so that only their sum can be recovered."""
+    ids = sorted(deltas)
+    ctx = round_context(RUN, 1)
+    keys = {cid: KeyPair.generate() for cid in ids}
+    public = {cid: k.public_bytes for cid, k in keys.items()}
+    seeds = {cid: generate_self_mask_seed() for cid in ids}
+    for cid in ids:
+        payload = deltas[cid]
+        if secagg:
+            payload = apply_masks(
+                quantize_state_dict(payload), cid, keys[cid], ids, public, ctx, seeds[cid]
+            )
+        r.upload(cid, data=state_dict_to_bytes(payload))
+    base = r.input()
+    extra = {"secagg_self_seeds": seeds, "secagg_surviving_public_keys": public} if secagg else {}
+    return RoundInput(**{**base.__dict__, "privacy_delta": True, "secagg_enabled": secagg, **extra})
+
+
+@pytest.mark.parametrize("secagg", [False, True], ids=["dp_only", "secagg"])
+def test_privacy_round_applies_an_adam_step_to_the_summed_delta(secagg):
+    r = Round()
+    g0 = bytes_to_state_dict(r.store.get(r.input_key))
+    # Trust-weighted deltas of two clients (alpha 0.5 each), as the privacy pipeline uploads.
+    deltas = {
+        "a": {k: torch.full_like(v, 0.02) for k, v in g0.items()},
+        "b": {k: torch.full_like(v, -0.01) for k, v in g0.items()},
+    }
+    strategy = FedAdam(server_lr=0.01)
+    result = _aggregator(r.store, strategy=strategy).aggregate(_privacy_round(r, deltas, secagg))
+    assert result.state is RoundState.DONE
+
+    total = {k: (deltas["a"][k] + deltas["b"][k]).double() for k in g0}
+    expected, expected_state = strategy.apply_delta_with_state(g0, total, {})
+    out = bytes_to_state_dict(r.store.get(result.output_key))
+    state = bytes_to_state_dict(r.store.get(server_state_key(RUN, 1)))
+    for k in g0:
+        torch.testing.assert_close(out[k], expected[k], atol=1e-6, rtol=1e-5)
+        torch.testing.assert_close(state[f"m.{k}"], expected_state[f"m.{k}"], atol=1e-7, rtol=1e-5)
+    # Not the plain sum the stateless strategies would add.
+    assert not torch.allclose(out["fc1.weight"], g0["fc1.weight"] + total["fc1.weight"].float())
+
+
+def test_fedadam_run_with_secagg_and_dp_completes(repo_root):
+    config = RunConfig.model_validate(
+        _config_dict(
+            {"name": "fedadam", "server_lr": 0.01},
+            {"enabled": True, "clip_norm": 2.0, "base_noise_std": 0.005, "secagg_enabled": True},
+        )
+    )
+    result = run_simulation(config, repo_root=repo_root)
+    assert result.run.status is RunStatus.COMPLETED and result.run.model_version == 3
+    for version in (1, 2, 3):
+        assert result.models.exists(server_state_key(result.run.run_id, version))
+    assert sorted(result.verified_by) == CLIENTS
