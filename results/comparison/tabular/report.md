@@ -1,6 +1,6 @@
 # Comparison: tabular
 
-Settings: `{"seeds": [42, 43, 44], "rounds": null, "privacy_mode": "off", "mus": [0.001, 0.01, 0.1], "alpha": 0.3, "baselines_only": false}`
+Settings: `{"seeds": [42, 43, 44], "rounds": null, "privacy_mode": "off", "strategies": ["fedavg", "fedprox", "fedadam", "fednova", "fedmedian"], "alpha": 0.3, "mus": [0.001, 0.01, 0.1], "server_lrs": [0.01], "baselines_only": false}`
 
 | Case | F1 | ROC-AUC | PR-AUC | Accuracy |
 |---|---|---|---|---|
@@ -12,6 +12,12 @@ Settings: `{"seeds": [42, 43, 44], "rounds": null, "privacy_mode": "off", "mus":
 | `fedprox_mu0.01_label_skew` | 0.098 ± 0.006 | 0.783 ± 0.002 | 0.430 ± 0.010 | 0.892 ± 0.000 |
 | `fedprox_mu0.1_iid` | 0.521 ± 0.004 | 0.810 ± 0.001 | 0.481 ± 0.005 | 0.872 ± 0.003 |
 | `fedprox_mu0.1_label_skew` | 0.124 ± 0.004 | 0.784 ± 0.001 | 0.433 ± 0.005 | 0.893 ± 0.000 |
+| `fedadam_lr0.01_iid` | 0.518 ± 0.000 | 0.807 ± 0.000 | 0.478 ± 0.002 | 0.873 ± 0.001 |
+| `fedadam_lr0.01_label_skew` | 0.159 ± 0.065 | 0.789 ± 0.001 | 0.453 ± 0.003 | 0.895 ± 0.003 |
+| `fednova_iid` | 0.522 ± 0.004 | 0.810 ± 0.001 | 0.480 ± 0.005 | 0.873 ± 0.003 |
+| `fednova_label_skew` | 0.284 ± 0.016 | 0.788 ± 0.015 | 0.445 ± 0.025 | 0.749 ± 0.259 |
+| `fedmedian_iid` | 0.521 ± 0.005 | 0.810 ± 0.001 | 0.481 ± 0.005 | 0.872 ± 0.003 |
+| `fedmedian_label_skew` | 0.374 ± 0.033 | 0.802 ± 0.001 | 0.469 ± 0.002 | 0.716 ± 0.051 |
 | `centralized` | 0.507 ± 0.006 | 0.797 ± 0.003 | 0.466 ± 0.007 | 0.865 ± 0.002 |
 | `local_only` | 0.446 ± 0.014 | 0.769 ± 0.007 | 0.410 ± 0.009 | 0.844 ± 0.009 |
 | `local_only_client_test` | 0.431 ± 0.016 | 0.751 ± 0.005 | 0.383 ± 0.009 | 0.836 ± 0.012 |
