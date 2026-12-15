@@ -13,7 +13,7 @@ task:
 
 strategy:
   name: fedprox
-  mu: 0.01
+  mu: 5.0                   # scaled for decoupled proximal_step (lr * mu = 0.015)
 
 rounds:
   num_rounds: 20
