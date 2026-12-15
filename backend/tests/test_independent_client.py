@@ -130,6 +130,35 @@ def test_numpy_training_matches_pytorch_reference(mu, weight_decay, monkeypatch)
         assert np.abs(weights[name] - tensor.double().numpy()).max() < 1e-4
 
 
+def test_numpy_training_with_logit_adjustment_matches_pytorch_reference(monkeypatch):
+    monkeypatch.setattr(ic, "DROPOUT", 0.0)
+    spec = ReferenceTaskSpec("tabular")
+    rng = np.random.default_rng(7)
+    x = rng.normal(size=(50, 65)).astype(np.float32)
+    y = (rng.random(50) < 0.1).astype(np.int64)
+    start = initial_weights(spec.build_model, seed=3)
+    config = {
+        "local_epochs": 5,
+        "batch_size": 50,
+        "learning_rate": 0.01,
+        "weight_decay": 0.0,
+        "logit_adjustment_tau": 0.8,
+        "proximal_mu": 0.0,
+    }
+    model = spec.build_model()
+    model.load_state_dict(start)
+    model.dropout.p = 0.0
+    spec.train(model, (torch.from_numpy(x), torch.from_numpy(y)), config, start, seed=1)
+
+    weights, loss = ic.train(
+        {k: v.double().numpy() for k, v in start.items()}, x.astype(np.float64), y, config, seed=1
+    )
+
+    assert np.isfinite(loss)
+    for name, tensor in model.state_dict().items():
+        assert np.abs(weights[name] - tensor.double().numpy()).max() < 1e-4
+
+
 def test_roc_auc_and_average_precision_match_scikit_learn():
     from sklearn.metrics import average_precision_score, roc_auc_score
 

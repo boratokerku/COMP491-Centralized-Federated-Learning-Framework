@@ -13,6 +13,7 @@ task:
 
 strategy:
   name: fednova             # fedavg | fedprox | fedadam | fednova | fedmedian
+  step_normalization: harmonic  # convex weights; avoids step-size overshoot under client size skew
 
 rounds:
   num_rounds: 10
@@ -25,4 +26,4 @@ client:
   local_epochs: 1
   batch_size: 64
   learning_rate: 0.01
-  class_weights: [1.0, 5.0] # provisional candidate from the 3-seed SMS tuning screen
+  logit_adjustment_tau: 0.6 # local logit calibration (FedLC / Menon et al.)

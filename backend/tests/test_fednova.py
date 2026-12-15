@@ -279,3 +279,57 @@ def test_fednova_run_differs_from_fedavg_when_step_counts_differ(tmp_path):
     repo_root = _repo(tmp_path, [8, 16, 40, 24])  # 2, 4, 10 and 6 local steps
     fednova, fedavg = _final_model(repo_root, "fednova"), _final_model(repo_root, "fedavg")
     assert any(not torch.allclose(fednova[k], fedavg[k]) for k in fedavg)
+
+
+def test_harmonic_fednova_is_convex_and_matches_privacy_path():
+    # Extreme step imbalance (1 step vs 20 steps): arithmetic tau_eff gives weight sum > 2,
+    # whereas harmonic tau_eff guarantees convex weights summing to 1.0.
+    updates = [_update("a", [10.0, -5.0], 4), _update("b", [2.0, 3.0], 80)]
+    strategy = FedNova(local_epochs=1, batch_size=4, step_normalization="harmonic")
+    p_a, p_b = 4 / 84, 80 / 84
+    raw_a, raw_b = p_a / 1, p_b / 20
+    w_a, w_b = raw_a / (raw_a + raw_b), raw_b / (raw_a + raw_b)
+    assert w_a + w_b == pytest.approx(1.0)
+    expected = torch.tensor(
+        [
+            0.0 + w_a * (10.0 - 0.0) + w_b * (2.0 - 0.0),
+            1.0 + w_a * (-5.0 - 1.0) + w_b * (3.0 - 1.0),
+        ]
+    )
+    out = strategy.aggregate(GLOBAL, updates)
+    assert torch.allclose(out["w"], expected)
+
+    # Same step counts still collapse to FedAvg.
+    equal = [_update("a", [3.0, 4.0], 8), _update("b", [2.0, -1.0], 7)]
+    assert torch.allclose(
+        strategy.aggregate(GLOBAL, equal)["w"], FedAvg().aggregate(GLOBAL, equal)["w"]
+    )
+
+    # Privacy delta scale matches the harmonic tau_eff.
+    alphas = {"a": p_a, "b": p_b}
+    assert strategy.privacy_delta_scale(updates, alphas) == pytest.approx(1.0 / (raw_a + raw_b))
+
+
+def test_harmonic_step_normalization_config_validation():
+    config = RunConfig.model_validate(
+        _config_dict({"name": "fednova", "step_normalization": "harmonic"})
+    )
+    strategy = config.build_strategy()
+    assert isinstance(strategy, FedNova) and strategy.step_normalization == "harmonic"
+
+    with pytest.raises(ValidationError, match="step_normalization"):
+        RunConfig.model_validate(_config_dict({"name": "fedavg", "step_normalization": "harmonic"}))
+
+
+def test_logit_adjustment_config_validation():
+    raw = _config_dict({"name": "fedavg"})
+    raw["client"]["logit_adjustment_tau"] = 0.8
+    config = RunConfig.model_validate(raw)
+    assert round_config(config)["logit_adjustment_tau"] == 0.8
+
+    # Mutually exclusive with class_weights to prevent double reweighting.
+    both = _config_dict({"name": "fedavg"})
+    both["client"]["class_weights"] = [1.0, 5.0]
+    both["client"]["logit_adjustment_tau"] = 0.8
+    with pytest.raises(ValidationError, match="logit_adjustment_tau"):
+        RunConfig.model_validate(both)

@@ -22,11 +22,21 @@ def test_fnv1a_32_known_vectors():
     assert fnv1a_32(b"foobar") == 0xBF9CF968
 
 
-def test_features_normalize_and_interleave_bigrams():
-    assert features("FREE call, now!") == ["free", "call", "free_call", "now", "call_now"]
-    # NFKC folds the full-width digit and letter before lower-casing.
-    assert features("ＷＩＮ １") == ["win", "1", "win_1"]
-    assert features("!!!") == []
+def test_features_normalize_emit_meta_tokens_and_interleave_bigrams():
+    feats = features("FREE call, now!")
+    assert "__meta_upper_word__" in feats
+    assert "__meta_excl__" in feats
+    assert feats[-5:] == ["free", "call", "free_call", "now", "call_now"]
+    # NFKC folds full-width letters/digits; pure-digit tokens normalize to __num__ / __num_long__.
+    folded = features("ＷＩＮ １")
+    assert "__meta_upper_word__" in folded
+    assert folded[-3:] == ["win", "__num__", "win___num__"]
+    # Currency, URL, and phone number meta-tokens are emitted and long numbers normalize.
+    spam = features("Claim £500 at www.example.com call 09061701461")
+    for meta in ("__meta_currency__", "__meta_url__", "__meta_phone__", "__num_long__"):
+        assert meta in spam
+    assert features("!!!") == ["__meta_excl__"]
+    assert features("") == []
 
 
 def test_encode_pads_truncates_and_reserves_zero():

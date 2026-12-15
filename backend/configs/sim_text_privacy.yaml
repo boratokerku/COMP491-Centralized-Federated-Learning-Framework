@@ -13,7 +13,7 @@ task:
 
 strategy:
   name: fedprox
-  mu: 0.01
+  mu: 0.5                   # scaled for decoupled proximal_step (lr * mu = 0.005)
 
 rounds:
   num_rounds: 20
@@ -26,11 +26,13 @@ client:
   local_epochs: 1
   batch_size: 64
   learning_rate: 0.01
-  class_weights: [1.0, 5.0]
+  logit_adjustment_tau: 0.6
 
 privacy:
   enabled: true
-  clip_norm: 2.0
-  base_noise_std: 0.005
+  # Scaled to SmsHashEmbed (~1.05M params, unclipped delta norm ~24) while keeping the exact
+  # same DP noise-to-clip ratio (base_noise_std / clip_norm = 0.0025) as tabular.
+  clip_norm: 15.0
+  base_noise_std: 0.0375
   secagg_enabled: true
   min_recovery_ratio: 0.67

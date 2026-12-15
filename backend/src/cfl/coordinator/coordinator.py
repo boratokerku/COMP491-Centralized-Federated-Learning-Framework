@@ -152,7 +152,7 @@ def select_clients(eligible: list[str], fraction: float, minimum: int, seed: int
 def round_config(config: RunConfig) -> dict:
     """The `config` object of a TaskAssignment: everything a client needs for local training."""
     strategy = config.build_strategy()
-    return {
+    cfg = {
         "strategy": config.strategy.name,
         "local_epochs": config.client.local_epochs,
         "batch_size": config.client.batch_size,
@@ -162,6 +162,9 @@ def round_config(config: RunConfig) -> dict:
         "class_weights": config.client.class_weights,
         **strategy.client_config(),
     }
+    if config.client.logit_adjustment_tau is not None:
+        cfg["logit_adjustment_tau"] = config.client.logit_adjustment_tau
+    return cfg
 
 
 class Coordinator:

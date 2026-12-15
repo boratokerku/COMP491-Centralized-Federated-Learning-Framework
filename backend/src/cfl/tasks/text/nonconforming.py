@@ -7,7 +7,7 @@ training. None of them may be used for real training.
     class                       mistake                               rejection code
     PythonHashSmsTaskSpec       built-in hash() instead of FNV-1a     reference_output_mismatch
     CaseSensitiveSmsTaskSpec    no lower-casing                       reference_output_mismatch
-    MaxLen128SmsTaskSpec        max_len 128 instead of 64             invalid_report
+    MaxLen64SmsTaskSpec         max_len 64 instead of 128             invalid_report
     Buckets8192SmsTaskSpec      8192 hash buckets and embedding rows  model_shape_mismatch
     RenamedParamsSmsTaskSpec    emb renamed to embedding              model_shape_mismatch
 
@@ -38,7 +38,7 @@ from cfl.tasks.text.tokenizer import (
 )
 
 WRONG_NUM_BUCKETS = 8192
-WRONG_MAX_LEN = 128
+WRONG_MAX_LEN = 64
 
 _TOKEN_RE = re.compile(TOKEN_PATTERN)
 
@@ -70,8 +70,8 @@ class CaseSensitiveSmsTaskSpec(SmsTaskSpec):
         return _pad([1 + fnv1a_32(f.encode("utf-8")) % (NUM_BUCKETS - 1) for f in feats])
 
 
-class MaxLen128SmsTaskSpec(SmsTaskSpec):
-    """Pads and truncates to 128 ids: the model input has the wrong length."""
+class MaxLen64SmsTaskSpec(SmsTaskSpec):
+    """Pads and truncates to 64 ids: the model input has the wrong length."""
 
     def preprocess(self, raw: dict) -> list[int]:
         return encode(raw["text"], max_len=WRONG_MAX_LEN)
@@ -113,7 +113,7 @@ class RenamedParamsSmsModel(nn.Module):
     def forward(self, ids: torch.Tensor) -> torch.Tensor:
         mask = (ids != PAD_ID).unsqueeze(-1).to(self.embedding.weight.dtype)
         summed = (self.embedding(ids) * mask).sum(dim=1)
-        pooled = summed / mask.sum(dim=1).clamp(min=1.0)
+        pooled = summed / mask.sum(dim=1).clamp(min=1.0).sqrt()
         return self.fc2(torch.relu(self.fc1(pooled)))
 
 
@@ -125,7 +125,7 @@ class RenamedParamsSmsTaskSpec(SmsTaskSpec):
 VARIANTS: dict[str, tuple[type[SmsTaskSpec], str]] = {
     "python_hash": (PythonHashSmsTaskSpec, "reference_output_mismatch"),
     "case_sensitive": (CaseSensitiveSmsTaskSpec, "reference_output_mismatch"),
-    "max_len_128": (MaxLen128SmsTaskSpec, "invalid_report"),
+    "max_len_64": (MaxLen64SmsTaskSpec, "invalid_report"),
     "num_buckets_8192": (Buckets8192SmsTaskSpec, "model_shape_mismatch"),
     "renamed_params": (RenamedParamsSmsTaskSpec, "model_shape_mismatch"),
 }

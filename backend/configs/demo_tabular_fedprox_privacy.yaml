@@ -13,7 +13,7 @@ task:
 
 strategy:
   name: fedprox             # fedavg | fedprox
-  mu: 0.01                  # proximal term; 0.01 as in planning/data.md and the simulation configs
+  mu: 5.0                   # scaled for decoupled proximal_step (lr * mu = 0.015)
 
 rounds:
   num_rounds: 10
@@ -26,9 +26,8 @@ client:
   local_epochs: 1
   batch_size: 64
   learning_rate: 0.003
-  # Chosen by the grid search in planning/data.md (results/tabular_tuning/). "yes" is 11.3% of
-  # the rows (negatives / positives = 7.9); the weight 5.0 scored better F1 than 7.9. Fixed for all clients.
-  class_weights: [1.0, 5.0]
+  # Local logit calibration (FedLC / Menon et al.): prevents label-skew logit bias drift.
+  logit_adjustment_tau: 0.8
 
 # Privacy extension ("with security"): L2 clipping, client-count-aware local DP, pairwise SecAgg+
 # masking and dynamic trust weights. Same settings as configs/sim_*_privacy.yaml.
