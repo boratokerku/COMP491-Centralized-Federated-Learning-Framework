@@ -424,7 +424,15 @@ def train(
     mu = float(config.get("proximal_mu") or 0.0)
     weight_decay = float(config.get("weight_decay") or 0.0)
     lr = float(config["learning_rate"])
-    class_w = np.array(config.get("class_weights") or [1.0, 1.0], dtype=np.float64)
+    logit_tau = float(config.get("logit_adjustment_tau") or 0.0)
+    if logit_tau > 0:
+        counts = np.bincount(y.astype(np.int64), minlength=2).astype(np.float64)
+        prior = (counts + 1.0) / (counts.sum() + 2.0)
+        logit_offset = logit_tau * np.log(prior)
+        class_w = np.array([1.0, 1.0], dtype=np.float64)
+    else:
+        logit_offset = None
+        class_w = np.array(config.get("class_weights") or [1.0, 1.0], dtype=np.float64)
     rng = np.random.default_rng(seed)
     m = {k: np.zeros_like(v) for k, v in w.items()}
     v2 = {k: np.zeros_like(v) for k, v in w.items()}
@@ -444,6 +452,8 @@ def train(
             z2 = h1 @ w["fc2.weight"].T + w["fc2.bias"]
             a2 = np.maximum(z2, 0.0)
             logits = a2 @ w["fc3.weight"].T + w["fc3.bias"]
+            if logit_offset is not None:
+                logits = logits + logit_offset
             prob = softmax(logits)
             sample_w = class_w[yb]
             norm = sample_w.sum()

@@ -20,7 +20,7 @@ import torch
 
 from cfl.core.contract import StateDict
 from cfl.core.evaluation import classification_metrics
-from cfl.core.strategy import proximal_step, proximal_term
+from cfl.core.strategy import logit_adjustment_offset, proximal_step, proximal_term
 
 
 def train_local(
@@ -34,7 +34,9 @@ def train_local(
     mu = float(config.get("proximal_mu") or 0.0)
     if mu > 0 and global_weights is None:
         raise ValueError("FedProx needs the global weights")
-    class_weights = config.get("class_weights")
+    logit_tau = float(config.get("logit_adjustment_tau") or 0.0)
+    logit_offset = logit_adjustment_offset(labels, logit_tau) if logit_tau > 0 else None
+    class_weights = None if logit_offset is not None else config.get("class_weights")
     loss_fn = torch.nn.CrossEntropyLoss(
         weight=torch.tensor(class_weights, dtype=torch.float32) if class_weights else None
     )
@@ -53,7 +55,10 @@ def train_local(
             order = torch.randperm(len(labels), generator=generator)
             for batch in torch.split(order, config["batch_size"]):
                 optimizer.zero_grad()
-                loss = loss_fn(model(inputs[batch]), labels[batch])
+                logits = model(inputs[batch])
+                if logit_offset is not None:
+                    logits = logits + logit_offset.to(logits.device)
+                loss = loss_fn(logits, labels[batch])
                 reported = loss.item()
                 if mu > 0:  # train_loss includes the proximal term (api-spec.md, section 7)
                     with torch.no_grad():

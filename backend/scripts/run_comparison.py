@@ -177,6 +177,7 @@ def compare(
     secagg_enabled: bool = True,
     strategy_names: tuple[str, ...] = ("fedavg", "fedprox"),
     server_lrs: tuple[float, ...] = (0.01,),
+    fednova_norm: str | None = None,
 ):
     config = load_run_config(CONFIGS / f"sim_{task_name}.yaml")
     if rounds is not None:
@@ -195,7 +196,10 @@ def compare(
                 (f"fedadam_lr{lr}", {"name": "fedadam", "server_lr": lr}) for lr in server_lrs
             ]
         if "fednova" in strategy_names:
-            strategies.append(("fednova", {"name": "fednova", "mu": None}))
+            fednova_cfg: dict = {"name": "fednova", "mu": None}
+            if fednova_norm is not None:
+                fednova_cfg["step_normalization"] = fednova_norm
+            strategies.append(("fednova", fednova_cfg))
         if "fedmedian" in strategy_names:
             strategies.append(("fedmedian", {"name": "fedmedian", "mu": None}))
 
@@ -323,6 +327,12 @@ def main() -> int:
     parser.add_argument(
         "--server-lrs", nargs="+", type=float, default=[0.01], help="FedAdam server_lr"
     )
+    parser.add_argument(
+        "--fednova-norm",
+        choices=["arithmetic", "harmonic"],
+        default=None,
+        help="FedNova step_normalization mode (default: strategy default)",
+    )
     parser.add_argument("--alpha", type=float, default=0.3, help="Dirichlet alpha of label skew")
     parser.add_argument(
         "--baselines-only",
@@ -355,6 +365,8 @@ def main() -> int:
                 settings["mus"] = args.mus
             if "fedadam" in args.strategies:
                 settings["server_lrs"] = args.server_lrs
+            if "fednova" in args.strategies and args.fednova_norm is not None:
+                settings["fednova_norm"] = args.fednova_norm
         if args.privacy_mode != "off":
             settings.update(
                 {
@@ -377,6 +389,7 @@ def main() -> int:
             secagg_enabled=not args.no_secagg,
             strategy_names=tuple(args.strategies),
             server_lrs=tuple(args.server_lrs),
+            fednova_norm=args.fednova_norm,
         )
         _write(args.out / task, task, runs, settings)
         print((args.out / task / "report.md").read_text())

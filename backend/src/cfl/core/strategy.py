@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Literal
 
 import torch
 
@@ -255,16 +256,38 @@ class FedNova(Strategy):
 
     name = "fednova"
 
-    def __init__(self, local_epochs: int = 1, batch_size: int = 64):
+    def __init__(
+        self,
+        local_epochs: int = 1,
+        batch_size: int = 64,
+        step_normalization: Literal["arithmetic", "harmonic"] = "arithmetic",
+    ):
         if local_epochs < 1:
             raise ValueError("local_epochs must be at least 1")
         if batch_size < 1:
             raise ValueError("batch_size must be at least 1")
+        if step_normalization not in ("arithmetic", "harmonic"):
+            raise ValueError("step_normalization must be 'arithmetic' or 'harmonic'")
         self.local_epochs = local_epochs
         self.batch_size = batch_size
+        self.step_normalization = step_normalization
 
     def local_steps(self, num_samples: int) -> int:
         return local_steps(num_samples, self.local_epochs, self.batch_size)
+
+    def _effective_steps(self, weights: list[float], steps: list[int]) -> float:
+        """Effective step count tau_eff.
+
+        - 'arithmetic' (vanilla Wang et al., 2020): sum(w_i * tau_i). Under extreme step-count
+          skew with Adam, the combined weight sum(tau_eff * w_i / tau_i) can exceed 2.0 and
+          cause period-2 oscillation.
+        - 'harmonic': 1 / sum(w_i / tau_i). Guarantees sum(tau_eff * w_i / tau_i) == 1.0
+          (a convex combination of client updates) while still matching FedAvg when all
+          clients take the same number of steps.
+        """
+        if self.step_normalization == "harmonic":
+            return 1.0 / sum(w / t for w, t in zip(weights, steps, strict=True))
+        return sum(w * t for w, t in zip(weights, steps, strict=True))
 
     def client_config(self) -> dict:
         # Only read with the privacy extension (cfl.core.privacy.normalize_by_local_steps).
@@ -275,8 +298,8 @@ class FedNova(Strategy):
     ) -> float:
         """With privacy on, the server sees only sum(alpha_i * delta_i / tau_i), each client
         having divided its own delta by its step count; the trust weights alpha_i take the
-        place of p_i. Return tau_eff = sum(alpha_i * tau_i) over the clients in the sum, with
-        the alpha_i renormalized to 1 as the aggregator does for the deltas."""
+        place of p_i. Return tau_eff over the clients in the sum, with the alpha_i renormalized
+        to 1 as the aggregator does for the deltas."""
         if not updates:
             raise ValueError("cannot aggregate an empty list of updates")
         if trust_weights is None:
@@ -288,10 +311,9 @@ class FedNova(Strategy):
         total = sum(alphas)
         if total <= 0:
             raise ValueError("trust weights must sum to a positive value")
-        return sum(
-            a / total * self.local_steps(u.num_samples)
-            for a, u in zip(alphas, updates, strict=True)
-        )
+        shares = [a / total for a in alphas]
+        steps = [self.local_steps(u.num_samples) for u in updates]
+        return self._effective_steps(shares, steps)
 
     def aggregate(self, global_weights: StateDict, updates: list[ClientUpdate]) -> StateDict:
         average = weighted_average(updates)  # also checks counts and parameter names
@@ -300,7 +322,7 @@ class FedNova(Strategy):
         total = sum(u.num_samples for u in updates)
         shares = [u.num_samples / total for u in updates]
         steps = [self.local_steps(u.num_samples) for u in updates]
-        tau_eff = sum(p * t for p, t in zip(shares, steps, strict=True))
+        tau_eff = self._effective_steps(shares, steps)
 
         result: StateDict = {}
         for key, w in global_weights.items():
@@ -365,6 +387,17 @@ def proximal_step(model: torch.nn.Module, global_weights: StateDict, step: float
     with torch.no_grad():
         for name, param in model.named_parameters():
             param.sub_(step * (param - global_weights[name].to(param.device)))
+
+
+def logit_adjustment_offset(
+    labels: torch.Tensor, tau: float, num_classes: int = 2, smoothing: float = 1.0
+) -> torch.Tensor:
+    """Local logit calibration offset (Menon et al., ICLR 2021 / FedLC, ICML 2022):
+    tau * log((n_c + smoothing) / (N + num_classes * smoothing)), computed strictly from a
+    client's own training labels so no label counts ever leave the client."""
+    counts = torch.bincount(labels.long(), minlength=num_classes).to(torch.float32)
+    prior = (counts + smoothing) / (counts.sum() + num_classes * smoothing)
+    return tau * torch.log(prior)
 
 
 def build_strategy(name: str, **kwargs) -> Strategy:

@@ -34,6 +34,8 @@ class TaskSection(_Strict):
 
 
 _FEDADAM_FIELDS = ("server_lr", "beta1", "beta2", "tau")
+_FEDNOVA_FIELDS = ("step_normalization",)
+_OPTIONAL_STRATEGY_FIELDS = (*_FEDADAM_FIELDS, *_FEDNOVA_FIELDS)
 
 
 class StrategySection(_Strict):
@@ -45,6 +47,8 @@ class StrategySection(_Strict):
     beta1: float | None = Field(default=None, ge=0, lt=1)
     beta2: float | None = Field(default=None, ge=0, lt=1)
     tau: float | None = Field(default=None, gt=0)
+    # FedNova step normalization ('arithmetic' = vanilla Wang et al.; 'harmonic' = convex weights).
+    step_normalization: Literal["arithmetic", "harmonic"] | None = None
 
     @model_validator(mode="after")
     def _params_match_strategy(self) -> StrategySection:
@@ -56,17 +60,19 @@ class StrategySection(_Strict):
             raise ValueError("fedadam needs server_lr")
         if self.name != "fedadam" and any(getattr(self, f) is not None for f in _FEDADAM_FIELDS):
             raise ValueError("server_lr, beta1, beta2 and tau are only used by fedadam")
+        if self.name != "fednova" and self.step_normalization is not None:
+            raise ValueError("step_normalization is only used by fednova")
         return self
 
     @model_serializer(mode="wrap")
-    def _drop_unset_fedadam_fields(self, handler):
-        # Keeps the fingerprint of fedavg/fedprox configs what it was before FedAdam existed.
+    def _drop_unset_optional_fields(self, handler):
+        # Keeps the fingerprint of existing configs unchanged when optional strategy fields are unset.
         data = handler(self)
-        return {k: v for k, v in data.items() if k not in _FEDADAM_FIELDS or v is not None}
+        return {k: v for k, v in data.items() if k not in _OPTIONAL_STRATEGY_FIELDS or v is not None}
 
     def strategy_kwargs(self) -> dict:
         """Keyword arguments for cfl.core.strategy.build_strategy."""
-        names = ("mu", *_FEDADAM_FIELDS)
+        names = ("mu", *_OPTIONAL_STRATEGY_FIELDS)
         return {n: getattr(self, n) for n in names if getattr(self, n) is not None}
 
 
@@ -89,6 +95,9 @@ class ClientSection(_Strict):
     learning_rate: float = Field(gt=0)
     weight_decay: float = Field(default=0.0, ge=0)
     class_weights: list[float] | None = None  # fixed for the federation, never per client
+    # Local logit calibration strength tau (FedLC / Menon et al.); computed from each client's
+    # own training label prior so non-IID label skew does not shift global classifier bias.
+    logit_adjustment_tau: float | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _two_classes(self) -> ClientSection:
@@ -96,7 +105,18 @@ class ClientSection(_Strict):
             len(self.class_weights) != 2 or min(self.class_weights) <= 0
         ):
             raise ValueError("class_weights must be two positive numbers")
+        if (
+            self.class_weights is not None
+            and self.logit_adjustment_tau is not None
+            and self.logit_adjustment_tau > 0
+        ):
+            raise ValueError("use either class_weights or logit_adjustment_tau, not both")
         return self
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_logit_tau(self, handler):
+        data = handler(self)
+        return {k: v for k, v in data.items() if k != "logit_adjustment_tau" or v is not None}
 
 
 class PrivacySection(_Strict):
