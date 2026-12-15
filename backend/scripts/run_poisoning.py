@@ -73,6 +73,12 @@ def main() -> int:
         default=["fedavg", "fedadam", "fednova", "fedmedian"],
     )
     parser.add_argument("--server-lr", type=float, default=0.03, help="FedAdam server_lr")
+    parser.add_argument(
+        "--fednova-norm",
+        choices=["arithmetic", "harmonic"],
+        default=None,
+        help="FedNova step_normalization mode",
+    )
     parser.add_argument("--scales", nargs="+", type=float, default=[1.0, 5.0], help="sign_flip")
     parser.add_argument("--attacker", default="client_3", help="the client that attacks")
     parser.add_argument("--alpha", type=float, default=0.3, help="Dirichlet alpha of label skew")
@@ -92,6 +98,8 @@ def main() -> int:
                 strategy = {"name": name, "mu": None}
                 if name == "fedadam":
                     strategy["server_lr"] = args.server_lr
+                if name == "fednova" and args.fednova_norm is not None:
+                    strategy["step_normalization"] = args.fednova_norm
                 for partition in PARTITIONS:
                     for attack_name, attack in attacks.items():
                         case = f"{name}_{partition}_{attack_name}"
@@ -110,6 +118,7 @@ def main() -> int:
             "rounds": args.rounds,
             "strategies": args.strategies,
             "server_lr": args.server_lr,
+            "fednova_norm": args.fednova_norm,
             "scales": args.scales,
             "attacker": args.attacker,
             "alpha": args.alpha,
