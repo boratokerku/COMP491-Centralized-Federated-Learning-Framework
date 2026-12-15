@@ -9,16 +9,17 @@ from cfl.core.contract import ModelContract
 from cfl.tasks.text.tokenizer import NUM_BUCKETS, PAD_ID
 
 ARCHITECTURE_ID = "sms_hash_embed"
-ARCHITECTURE_VERSION = "1.0.0"
+ARCHITECTURE_VERSION = "2.0.0"
 
 EMBED_DIM = 64
 NUM_CLASSES = 2  # class 1 = spam
 
 
 class SmsHashEmbed(nn.Module):
-    """ids[B, L] -> emb(16384, 64) -> mean over non-padding positions -> fc1(32) -> ReLU
-    -> fc2(2 logits). Plain Embedding + masked mean (not EmbeddingBag) so ONNX export stays
-    simple."""
+    """ids[B, L] -> emb(16384, 64) -> sqrt-length-normalized sum over non-padding positions
+    -> fc1(32) -> ReLU -> fc2(2 logits). Plain Embedding + masked pooling (not EmbeddingBag)
+    so ONNX export stays simple; dividing by sqrt(len) keeps spam signals from being diluted
+    in long messages."""
 
     def __init__(self):
         super().__init__()
@@ -29,7 +30,7 @@ class SmsHashEmbed(nn.Module):
     def forward(self, ids: torch.Tensor) -> torch.Tensor:
         mask = (ids != PAD_ID).unsqueeze(-1).to(self.emb.weight.dtype)
         summed = (self.emb(ids) * mask).sum(dim=1)
-        pooled = summed / mask.sum(dim=1).clamp(min=1.0)
+        pooled = summed / mask.sum(dim=1).clamp(min=1.0).sqrt()
         return self.fc2(torch.relu(self.fc1(pooled)))
 
 

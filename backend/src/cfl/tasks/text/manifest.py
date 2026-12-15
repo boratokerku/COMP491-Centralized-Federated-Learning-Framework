@@ -13,10 +13,10 @@ MANIFEST_VERSION = "1.0.0"
 TOKENIZER = {
     "algorithm": "hashed_ngrams",
     "version": tokenizer.TOKENIZER_VERSION,
-    "normalization": "unicode NFKC, then lower-case",
+    "normalization": "unicode NFKC, meta-tokens, digit normalization, then lower-case",
     "token_pattern": tokenizer.TOKEN_PATTERN,
     "ngrams": [1, 2],
-    "ngram_order": "interleaved: t0, t1, t0_t1, t2, t1_t2, ...",
+    "ngram_order": "meta-tokens first, then interleaved: t0, t1, t0_t1, t2, t1_t2, ...",
     "ngram_joiner": "_",
     "hash": "fnv1a_32 over utf-8 bytes",
     "id_formula": "1 + hash(feature) mod (num_buckets - 1)",
@@ -32,7 +32,7 @@ REFERENCE_TEXTS: list[tuple[str, str]] = [
     ("sms-spam-reference-002", "Ok lar... see you at 6?"),
     ("sms-spam-reference-003", "ＦＲＥＥ ｅｎｔｒｙ ２ wkly comp"),  # full-width, folded by NFKC
     ("sms-spam-reference-004", "café naïve résumé"),  # non-ASCII letters split tokens
-    ("sms-spam-reference-005", " ".join(f"word{i}" for i in range(50))),  # truncated
+    ("sms-spam-reference-005", " ".join(f"word{i}" for i in range(80))),  # truncated
     ("sms-spam-reference-006", ""),  # all padding
 ]
 

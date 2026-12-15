@@ -26,7 +26,7 @@ client:
   local_epochs: 1
   batch_size: 64
   learning_rate: 0.01
-  logit_adjustment_tau: 0.8 # local logit calibration (FedLC / Menon et al.)
+  logit_adjustment_tau: 0.6 # local logit calibration (FedLC / Menon et al.)
 
 # Privacy extension ("with security"): L2 clipping, client-count-aware local DP, pairwise SecAgg+
 # masking and dynamic trust weights. Same settings as configs/sim_*_privacy.yaml.

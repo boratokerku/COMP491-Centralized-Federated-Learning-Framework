@@ -26,4 +26,4 @@ client:
   local_epochs: 1
   batch_size: 64
   learning_rate: 0.01
-  logit_adjustment_tau: 0.8 # local logit calibration (FedLC / Menon et al.)
+  logit_adjustment_tau: 0.6 # local logit calibration (FedLC / Menon et al.)
