@@ -66,9 +66,11 @@ class StrategySection(_Strict):
 
     @model_serializer(mode="wrap")
     def _drop_unset_optional_fields(self, handler):
-        # Keeps the fingerprint of existing configs unchanged when optional strategy fields are unset.
+        # Keeps existing config fingerprints unchanged when optional strategy fields are unset.
         data = handler(self)
-        return {k: v for k, v in data.items() if k not in _OPTIONAL_STRATEGY_FIELDS or v is not None}
+        return {
+            k: v for k, v in data.items() if k not in _OPTIONAL_STRATEGY_FIELDS or v is not None
+        }
 
     def strategy_kwargs(self) -> dict:
         """Keyword arguments for cfl.core.strategy.build_strategy."""
