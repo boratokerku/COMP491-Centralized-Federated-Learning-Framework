@@ -364,15 +364,6 @@ export function DemoControl() {
               {securityLabel(config.secure)}
             </span>
           )}
-          {status.comparison && status.comparison.run_ids.length > 0 && (
-            <a
-              href={`/app/compare?runs=${status.comparison.run_ids.join(",")}`}
-              className="text-sm text-accent underline"
-            >
-              Compare {status.comparison.run_ids.length}/
-              {status.comparison.configs.length} {status.comparison.task} runs →
-            </a>
-          )}
           <span className="ml-auto">
             {busy ? (
               <Pill tone="amber">
