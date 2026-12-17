@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Cell, Empty, Facts, PageHeader, Row, Section, Table } from "@/components/ui";
+import { Badge, Cell, CodeBlock, Empty, Facts, PageHeader, Row, Section, Table } from "@/components/ui";
 import { requireUser } from "@/lib/auth/guard";
 import { fmtNumber, fmtTime, shortId } from "@/lib/format";
 import { getClient } from "@/lib/queries";
@@ -44,8 +44,8 @@ export default async function ClientDetail({ params }: PageProps<"/app/clients/[
                 <Cell>{c.reason_code ?? "-"}</Cell>
                 <Cell>
                   <details>
-                    <summary className="cursor-pointer text-muted">report</summary>
-                    <pre className="mt-1 max-w-md overflow-x-auto text-xs">{JSON.stringify(c.report_payload, null, 2)}</pre>
+                    <summary className="cursor-pointer text-text-3">report</summary>
+                    <CodeBlock className="mt-1 max-w-md">{JSON.stringify(c.report_payload, null, 2)}</CodeBlock>
                   </details>
                 </Cell>
               </Row>
@@ -62,7 +62,7 @@ export default async function ClientDetail({ params }: PageProps<"/app/clients/[
             {client.participation.map((p) => (
               <Row key={`${p.run_id}-${p.round_id}`}>
                 <Cell mono>
-                  <Link href={`/app/runs/${p.run_id}`} className="text-accent underline">
+                  <Link href={`/app/runs/${p.run_id}`} className="text-link underline hover:text-text">
                     {shortId(p.run_id)}
                   </Link>
                 </Cell>

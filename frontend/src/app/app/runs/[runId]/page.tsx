@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LineChart, type Series } from "@/components/line-chart";
-import { Badge, Cell, Facts, PageHeader, Row, Section, Stat, Stats, Table } from "@/components/ui";
+import { Badge, Cell, CodeBlock, Facts, PageHeader, Row, Section, Stat, Stats, Table } from "@/components/ui";
 import { requireUser } from "@/lib/auth/guard";
 import { fmtBytes, fmtTime, formatStrategy } from "@/lib/format";
 import { getRun, listRounds, roundMetricSeries } from "@/lib/queries";
@@ -95,7 +95,7 @@ export default async function RunDetail({ params }: PageProps<"/app/runs/[runId]
             ]}
           />
         ) : (
-          <p className="text-sm text-muted">Not produced yet (current model v{run.model_version}).</p>
+          <p className="text-sm text-text-3">Not produced yet (current model v{run.model_version}).</p>
         )}
       </Section>
 
@@ -119,20 +119,20 @@ export default async function RunDetail({ params }: PageProps<"/app/runs/[runId]
           ))}
         </Table>
         <p className="text-sm">
-          <Link href={`/app/updates?run=${runId}`} className="text-accent underline">
+          <Link href={`/app/updates?run=${runId}`} className="text-link underline hover:text-text">
             Update inbox
           </Link>
           {" · "}
-          <Link href={`/app/logs?run_id=${runId}`} className="text-accent underline">
+          <Link href={`/app/logs?run_id=${runId}`} className="text-link underline hover:text-text">
             Event log
           </Link>
           {" · "}
           {report ? (
-            <Link href={`/app/reports/${runId}`} className="text-accent underline">
+            <Link href={`/app/reports/${runId}`} className="text-link underline hover:text-text">
               Report
             </Link>
           ) : (
-            <span className="text-muted">Report not generated yet (cfl-report {runId})</span>
+            <span className="text-text-3">Report not generated yet (cfl-report {runId})</span>
           )}
         </p>
       </Section>
@@ -156,9 +156,7 @@ export default async function RunDetail({ params }: PageProps<"/app/runs/[runId]
       </Section>
 
       <Section title="Configuration">
-        <pre className="overflow-x-auto rounded-xl border border-border bg-surface p-4 text-xs">
-          {JSON.stringify(run.config, null, 2)}
-        </pre>
+        <CodeBlock>{JSON.stringify(run.config, null, 2)}</CodeBlock>
       </Section>
     </div>
   );

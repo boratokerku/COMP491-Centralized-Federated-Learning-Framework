@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LineChart, type Series } from "@/components/line-chart";
-import { Badge, Card, Cell, Empty, PageHeader, Row, Section, Table } from "@/components/ui";
+import { Badge, buttonClass, Card, Cell, Empty, PageHeader, pillClass, Row, Section, Table } from "@/components/ui";
 import results from "@/content/results.json";
 import { requireUser } from "@/lib/auth/guard";
 import { fmtBytes, fmtNumber, fmtTime, formatStrategy, shortId } from "@/lib/format";
@@ -58,7 +58,7 @@ function pct(from: number | null, to: number | null): string {
 function delta(from: number | undefined, to: number | undefined): ReactNode {
   if (from === undefined || to === undefined) return "-";
   const d = to - from;
-  const tone = Math.abs(d) < 0.005 ? "text-muted" : d > 0 ? "text-green-300" : "text-danger";
+  const tone = Math.abs(d) < 0.005 ? "text-text-3" : d > 0 ? "text-green" : "text-pink";
   return (
     <>
       {fmtNumber(from)} → {fmtNumber(to)}{" "}
@@ -71,7 +71,7 @@ function delta(from: number | undefined, to: number | undefined): ReactNode {
 }
 
 const Best = ({ on, children }: { on: boolean; children: ReactNode }) =>
-  on ? <span className="font-semibold text-mint">{children}</span> : <>{children}</>;
+  on ? <span className="font-semibold text-green">{children}</span> : <>{children}</>;
 
 export default async function Compare({ searchParams }: PageProps<"/app/compare">) {
   await requireUser("/app/compare");
@@ -161,13 +161,13 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
         description="Aggregation strategies (FedAvg, FedProx, FedAdam, FedNova, FedMedian), with and without the security extension, against the centralized and local-only baselines. Every number is measured on the server's held-out test set."
       />
 
-      <details className="rounded-xl border border-border bg-surface p-4" open={runs.length === 0}>
+      <details className="rounded-[24px] border border-border bg-surface p-5" open={runs.length === 0}>
         <summary className="cursor-pointer text-sm font-medium">
           Choose runs ({runs.length} selected, up to {MAX_RUNS})
         </summary>
         <form method="get" action="/app/compare" className="mt-4 space-y-4">
           <input type="hidden" name="metric" value={metric.name} />
-          <div className="max-h-80 overflow-auto rounded-lg border border-border">
+          <div className="max-h-80 overflow-auto rounded-2xl border border-border">
             <table className="w-full text-left text-sm">
               <tbody>
                 {candidates.map((r) => (
@@ -175,6 +175,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
                     <td className="px-3 py-2">
                       <input
                         type="checkbox"
+                        className="h-5 w-5 accent-[var(--accent)]"
                         name="runs"
                         value={r.run_id}
                         defaultChecked={ids2.includes(r.run_id)}
@@ -188,13 +189,13 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
                     <td className="px-3 py-2">
                       <Badge value={r.status} />
                     </td>
-                    <td className="px-3 py-2 text-muted">{fmtTime(r.created_at)}</td>
+                    <td className="px-3 py-2 text-text-3">{fmtTime(r.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <button type="submit" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-background hover:opacity-90">
+          <button type="submit" className={buttonClass("primary")}>
             Compare selected runs
           </button>
         </form>
@@ -203,7 +204,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
       {runs.length === 0 ? (
         <Empty>
           No runs selected. Choose runs above, or start a comparison set from{" "}
-          <Link href="/app/demo" className="text-accent underline">
+          <Link href="/app/demo" className="text-link underline hover:text-text">
             Demo control
           </Link>
           .
@@ -211,7 +212,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
       ) : (
         <>
           {tasks.length > 1 && (
-            <p className="rounded-lg bg-warning-soft px-4 py-2 text-sm text-warning">
+            <p className="rounded-2xl border border-amber/35 bg-amber/8 px-4 py-2.5 text-sm text-amber">
               The selected runs use different datasets ({tasks.join(", ")}); their metrics are not comparable and the
               baselines are hidden.
             </p>
@@ -234,16 +235,16 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
                 return runs.map((r) => (
                   <Row key={r.run_id}>
                     <Cell>
-                      <Link href={`/app/runs/${r.run_id}`} className="text-accent hover:underline">
+                      <Link href={`/app/runs/${r.run_id}`} className="text-link hover:text-text hover:underline">
                         {r.name}
                       </Link>
-                      <div className="font-mono text-xs text-muted">{shortId(r.run_id)}</div>
+                      <div className="font-mono text-xs text-text-3">{shortId(r.run_id)}</div>
                     </Cell>
                     <Cell>{strategyLabel(r)}</Cell>
-                    <Cell>{r.secure ? <Badge value="ON" /> : <span className="text-muted">off</span>}</Cell>
+                    <Cell>{r.secure ? <Badge value="ON" /> : <span className="text-text-3">off</span>}</Cell>
                     <Cell>
                       {r.rounds_done}/{r.num_rounds}
-                      {r.rounds_failed > 0 && <div className="text-xs text-danger">{r.rounds_failed} failed</div>}
+                      {r.rounds_failed > 0 && <div className="text-xs text-pink">{r.rounds_failed} failed</div>}
                       {r.status !== "COMPLETED" && (
                         <div className="mt-1">
                           <Badge value={r.status} />
@@ -279,7 +280,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
               })()}
             </Table>
             {task && (
-              <p className="text-xs text-muted">
+              <p className="text-xs text-text-3">
                 Baselines on the same test set, from the simulation study (3 seeds, results/comparison/{task}): centralized F1{" "}
                 {fmtNumber(BASELINES[task]?.centralized?.f1?.[0])}, local-only F1 {fmtNumber(BASELINES[task]?.local_only?.f1?.[0])}.
               </p>
@@ -300,7 +301,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
                   <Row key={`${off.run_id}-${on.run_id}`}>
                     <Cell>
                       {strategyLabel(off)}
-                      <div className="text-xs text-muted">
+                      <div className="text-xs text-text-3">
                         off {shortId(off.run_id)} → on {shortId(on.run_id)}
                       </div>
                     </Cell>
@@ -327,9 +328,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
                 <Link
                   key={m.name}
                   href={href(m.name)}
-                  className={`rounded-full px-3 py-1 text-xs transition ${
-                    m.name === metric.name ? "bg-accent text-background" : "border border-border text-muted hover:text-foreground"
-                  }`}
+                  className={pillClass(m.name === metric.name)}
                 >
                   {m.label}
                 </Link>
@@ -356,7 +355,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
             </div>
           </Section>
 
-          <p className="text-xs text-muted">
+          <p className="text-xs text-text-3">
             A fair comparison uses runs with the same dataset, seed, partitions and number of rounds, and no sites taken
             down on purpose: the comparison set in Demo control starts them that way.
           </p>

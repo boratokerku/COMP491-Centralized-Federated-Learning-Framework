@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { formatStrategy } from "@/lib/format";
 import {
   Badge,
+  buttonClass,
   Cell,
+  Chip,
   Empty,
+  pillClass,
   Row,
   Section,
   Stat,
@@ -74,28 +77,16 @@ type LogLine = { n: number; src: string; text: string };
 
 const API = "/api/demo-panel";
 const LIVENESS_S = 30;
-const TONE = {
-  green: "bg-green-950 text-green-300",
-  red: "bg-danger-soft text-danger",
-  amber: "bg-warning-soft text-warning",
-  blue: "bg-accent-soft text-accent",
-  gray: "bg-background text-muted",
-};
+const CHIP_TONE = { green: "green", red: "pink", amber: "amber", blue: "blue", gray: "neutral" } as const;
 
 function Pill({
   tone,
   children,
 }: {
-  tone: keyof typeof TONE;
+  tone: keyof typeof CHIP_TONE;
   children: React.ReactNode;
 }) {
-  return (
-    <span
-      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[tone]}`}
-    >
-      {children}
-    </span>
-  );
+  return <Chip tone={CHIP_TONE[tone]}>{children}</Chip>;
 }
 
 function Button({
@@ -111,17 +102,12 @@ function Button({
   className?: string;
   children: React.ReactNode;
 }) {
-  const style = {
-    primary: "bg-accent text-background hover:opacity-90",
-    secondary: "border border-border hover:bg-background",
-    danger: "border border-danger/60 text-danger hover:bg-danger-soft",
-  }[variant];
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-default disabled:opacity-40 ${style} ${className}`}
+      className={`${buttonClass(variant)} ${className}`}
     >
       {children}
     </button>
@@ -255,7 +241,7 @@ export function DemoControl() {
       <Empty>
         The demo panel is not running on this machine. Start it from the
         repository root; this page connects as soon as it answers:
-        <code className="mt-3 block font-mono text-xs text-foreground">
+        <code className="mt-3 block font-mono text-xs text-text">
           backend/.venv/bin/python deploy/demo/panel.py --no-browser
         </code>
       </Empty>
@@ -294,7 +280,7 @@ export function DemoControl() {
         <Pill tone="red">Lost the connection to the demo panel; retrying…</Pill>
       )}
 
-      <div className="space-y-4 rounded-xl border border-border bg-surface p-5">
+      <div className="space-y-4 rounded-[24px] border border-border bg-surface p-5 sm:p-6">
         {tasks.map((task) => {
           const taskConfigs = info.configs.filter((c) => c.task === task);
           return (
@@ -302,7 +288,7 @@ export function DemoControl() {
               key={task}
               className="grid items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1fr)_13rem]"
             >
-              <span className="text-xs font-medium uppercase tracking-wide text-muted md:col-span-2">
+              <span className="text-xs font-medium uppercase tracking-wide text-text-3 md:col-span-2">
                 {TASK_LABEL[task] ?? task}
               </span>
               <div className="flex flex-wrap gap-2">
@@ -315,15 +301,11 @@ export function DemoControl() {
                       onClick={() => setConfigName(c.name)}
                       aria-pressed={active}
                       title={`${strategyLabel(c.strategy, c.mu, c.server_lr)} · ${securityLabel(c.secure)} · ${c.rounds.num_rounds} rounds`}
-                      className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition ${
-                        active
-                          ? "border-accent bg-accent-soft text-foreground"
-                          : "border-border text-muted hover:bg-background hover:text-foreground"
-                      }`}
+                      className={pillClass(active)}
                     >
                       {strategyLabel(c.strategy, c.mu, c.server_lr)}
                       {c.secure && (
-                        <span className="rounded-full bg-mint/15 px-1.5 text-xs text-mint">
+                        <span className="rounded-full bg-green/15 px-1.5 text-xs text-green">
                           + security
                         </span>
                       )}
@@ -347,7 +329,7 @@ export function DemoControl() {
           );
         })}
 
-        <p className="text-xs text-muted">
+        <p className="text-xs text-text-3">
           Security = update clipping + local differential privacy + SecAgg+
           secure aggregation. Each run has {config?.rounds.num_rounds ?? 10}{" "}
           rounds.
@@ -362,7 +344,7 @@ export function DemoControl() {
             ▶ Start demo
           </Button>
           {config && (
-            <span className="text-sm text-muted">
+            <span className="text-sm text-text-3">
               {TASK_LABEL[config.task] ?? config.task} ·{" "}
               {strategyLabel(config.strategy, config.mu, config.server_lr)} ·{" "}
               {securityLabel(config.secure)}
@@ -382,7 +364,7 @@ export function DemoControl() {
             )}
           </span>
           {message && (
-            <p className="w-full text-sm text-danger" role="alert">
+            <p className="w-full text-sm text-pink" role="alert">
               {message}
             </p>
           )}
@@ -416,9 +398,9 @@ export function DemoControl() {
       </Stats>
 
       {run && (
-        <div className="h-2 overflow-hidden rounded-full bg-surface">
+        <div className="h-2 overflow-hidden rounded-full bg-surface-soft">
           <div
-            className="h-full bg-mint transition-all duration-500"
+            className="h-full bg-green transition-all duration-500"
             style={{
               width: `${Math.min(100, (100 * finished) / Number(run.num_rounds))}%`,
             }}
@@ -485,7 +467,7 @@ export function DemoControl() {
             return (
               <div
                 key={id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4"
+                className="flex flex-col gap-3 rounded-[24px] border border-border bg-surface p-5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{id}</span>
@@ -497,7 +479,7 @@ export function DemoControl() {
                     <Pill tone="gray">not started</Pill>
                   )}
                 </div>
-                <div className="text-sm text-muted">
+                <div className="text-sm text-text-3">
                   {seconds === null ? (
                     "not seen by the server yet"
                   ) : (
@@ -509,7 +491,7 @@ export function DemoControl() {
                     </>
                   )}
                 </div>
-                <p className="line-clamp-2 min-h-8 break-all font-mono text-xs text-muted">
+                <p className="line-clamp-2 min-h-8 break-all font-mono text-xs text-text-3">
                   {proc?.last || "-"}
                 </p>
                 <div className="mt-auto flex gap-2">
@@ -561,7 +543,7 @@ export function DemoControl() {
                   <Cell>
                     <Badge value={r.state} />
                     {r.failure_reason && (
-                      <div className="mt-1 text-xs text-muted">
+                      <div className="mt-1 text-xs text-text-3">
                         {r.failure_reason}
                       </div>
                     )}
@@ -584,7 +566,7 @@ export function DemoControl() {
                             key={id}
                             className="inline-flex items-center gap-1 text-xs"
                           >
-                            <span className="font-mono text-muted">{id}</span>
+                            <span className="font-mono text-text-3">{id}</span>
                             <Pill tone="gray">not selected</Pill>
                           </span>
                         ))}
@@ -607,11 +589,7 @@ export function DemoControl() {
               key={name}
               type="button"
               onClick={() => setLogFilter(name)}
-              className={`rounded-full px-3 py-1 text-xs transition ${
-                logFilter === name
-                  ? "bg-accent text-background"
-                  : "border border-border text-muted hover:text-foreground"
-              }`}
+              className={pillClass(logFilter === name)}
             >
               {name}
             </button>
@@ -622,14 +600,14 @@ export function DemoControl() {
               await command("logs/clear");
               setLogs([]);
             }}
-            className="ml-auto rounded-full border border-border px-3 py-1 text-xs text-muted transition hover:text-foreground"
+            className={`${buttonClass("secondary")} ml-auto`}
           >
             Clear logs
           </button>
         </div>
         <div
           ref={logBox}
-          className="h-80 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-border bg-background p-3 font-mono text-xs leading-relaxed"
+          className="h-80 overflow-auto whitespace-pre-wrap break-all rounded-2xl border border-border bg-bg p-4 font-mono text-xs leading-relaxed text-text-2"
         >
           {shownLogs.slice(-600).map((l) => (
             <div key={l.n}>
@@ -637,8 +615,8 @@ export function DemoControl() {
               <span
                 className={
                   /^!!|error|traceback|refused|rejected/i.test(l.text)
-                    ? "text-danger"
-                    : "text-muted"
+                    ? "text-pink"
+                    : "text-text-3"
                 }
               >
                 {l.text}

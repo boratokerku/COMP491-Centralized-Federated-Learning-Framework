@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RunPicker } from "@/components/run-picker";
-import { Badge, Cell, Empty, PageHeader, Row, Section, Table } from "@/components/ui";
+import { Badge, Cell, Empty, PageHeader, Row, Section, Table, pillClass } from "@/components/ui";
 import { requireUser } from "@/lib/auth/guard";
 import { fmtBytes, fmtNumber, fmtTime } from "@/lib/format";
 import { defaultRunId, getRun, listRounds, listUpdates, parseId } from "@/lib/queries";
@@ -25,14 +25,12 @@ export default async function Updates({ searchParams }: PageProps<"/app/updates"
       <PageHeader title="Update inbox" description="The model updates the clients sent in a round, and the uploads that were rejected, with the reason." />
       <RunPicker base="/app/updates" param="run" current={run.run_id} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted">Round:</span>
+        <span className="text-text-3">Round:</span>
         {rounds.map((r) => (
           <Link
             key={r.round_id}
             href={`/app/updates?run=${run.run_id}&round=${r.round_id}`}
-            className={`rounded border px-2 py-1 ${
-              r.round_id === round?.round_id ? "border-accent" : "border-border"
-            }`}
+            className={pillClass(r.round_id === round?.round_id)}
           >
             {r.round_id}
           </Link>

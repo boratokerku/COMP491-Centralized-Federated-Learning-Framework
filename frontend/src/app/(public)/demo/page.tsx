@@ -16,6 +16,8 @@ export default function Demo() {
   return (
     <div className="space-y-8">
       <PageHeader
+        variant="public"
+        eyebrow="Walkthrough"
         title="How it works"
         description={`A replay of one finished training run: ${demo.clients.length} clients, ${demo.rounds.length} rounds, a text classification task. In each round the clients train on their own data and upload only model updates through the gateway; the coordinator combines them into a new global model. Below it, each failure can be watched on its own.`}
       />
@@ -23,8 +25,8 @@ export default function Demo() {
       <DemoPlayer demo={demo} />
 
       <Card>
-        <h2 className="font-semibold">About this replay</h2>
-        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-muted">
+        <h2 className="t-h3">About this replay</h2>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px] text-text-2">
           <li>
             The curve and the per-round numbers come from the report of a real run of the
             framework (a local simulation on the SMS Spam data).

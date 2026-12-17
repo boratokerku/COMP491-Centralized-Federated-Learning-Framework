@@ -2,35 +2,72 @@
 
 :root {
   color-scheme: dark;
-  --background: #020403;
-  --surface: #0c100e;
-  --foreground: #f2f4f3;
-  --muted: #9ba5a1;
-  --border: #232927;
-  --accent: #0080fe;
-  --accent-soft: #021526;
-  --danger: #ff003f;
-  --danger-soft: #25030c;
-  --warning: #ffbf00;
-  --warning-soft: #251e03;
-  --mint: #98fb98;
-  --lilac: #c8a2c8;
+
+  /* Design tokens: the one source of truth for colour. Components read these, never raw hex. */
+  --bg: #06060c;
+  --surface: #0b0b16;
+  --surface-glass: rgba(11, 11, 22, 0.85);
+  --surface-soft: rgba(255, 255, 255, 0.03);
+  --surface-input: rgba(255, 255, 255, 0.04);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --row-line: rgba(255, 255, 255, 0.06);
+  --text: #f2f2f7;
+  --text-2: #b4b4c8;
+  --text-3: #a9a9be;
+  --link: #b9b0ff;
+  --accent: #8b7cff;
+  --on-accent: #0b0820;
+  --accent-2: #4d8bff;
+  --gradient-brand: linear-gradient(90deg, #8b7cff, #4d8bff);
+  --green: #3dd6a0;
+  --amber: #f5b84d;
+  --pink: #ff7a9a;
+  --blue: #4d8bff;
+  --violet: #8b7cff;
+  /* Only for the big "Up" of the wordmark on the home hero. */
+  --gradient-wordmark: linear-gradient(90deg, #e8d96a, #b9f5a2 40%, #7fd8c4 70%, #5a9be6);
+
+  /* Chart series, in this order. */
+  --chart-1: #8b7cff;
+  --chart-2: #4d8bff;
+  --chart-3: #f5b84d;
+  --chart-4: #3dd6a0;
+  --chart-5: #ff7a9a;
+  --chart-6: #b9b0ff;
+  --chart-7: #9cc0ff;
+  --chart-grid: rgba(255, 255, 255, 0.08);
+
+  --radius-pill: 999px;
+  --radius-panel: 28px;
+  --radius-card: 24px;
+  --radius-item: 16px;
+  --radius-input: 14px;
+  --radius-chip: 12px;
 }
 
 @theme inline {
-  --color-background: var(--background);
+  --color-bg: var(--bg);
   --color-surface: var(--surface);
-  --color-foreground: var(--foreground);
-  --color-muted: var(--muted);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-input: var(--surface-input);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-row: var(--row-line);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-link: var(--link);
   --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
-  --color-mint: var(--mint);
-  --font-sans: var(--font-stolzl), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-on-accent: var(--on-accent);
+  --color-accent-2: var(--accent-2);
+  --color-green: var(--green);
+  --color-amber: var(--amber);
+  --color-pink: var(--pink);
+  --color-blue: var(--blue);
+  --color-violet: var(--violet);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -60,93 +97,111 @@ html {
 }
 
 .section-h2 {
-  font-size: clamp(32px, 3vw, 56px);
+  font-size: clamp(28px, 3vw, 44px);
   line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
 h1,
 h2,
-h3 {
-  font-weight: 650;
-  letter-spacing: -0.015em;
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 
+h3,
+h4 {
+  font-weight: 600;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Type scale. Display is for the home hero only. */
+.t-display {
+  font-family: var(--font-display);
+  font-size: clamp(88px, 11vw, 150px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+
+.t-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 4vw, 56px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.t-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 44px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.t-h3 {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.t-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.t-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* Admin pages are denser: same fonts, a step smaller. */
+.t-h1-admin {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.focus-ring:focus-visible,
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
-/* The top menu: every tab has its own colour, on hover and while its page is open. */
-.nav-hover[aria-current="page"] {
-  background: color-mix(in srgb, var(--hover) 15%, transparent);
-  color: var(--hover);
-}
-
-/* A dark button with the logo's colours as its border. */
-.login-button {
-  border: 1px solid transparent;
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(90deg, var(--danger), var(--warning), var(--mint), var(--accent)) border-box;
-  color: var(--foreground);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-@media (hover: hover) {
-  .login-button:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 0 14px -3px var(--accent);
-  }
-}
-
-/* Once the sliding pill is in place it takes over the background of the open tab. */
-nav[data-pill] .nav-hover[aria-current="page"] {
-  background: transparent;
-}
-
-.nav-pill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: -1;
-  border-radius: 0.375rem;
-  background: color-mix(in srgb, var(--pill) 15%, transparent);
-  transition:
-    transform 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-    height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-    background-color 0.35s ease;
-}
-
-/* The same for the internal area, whose tabs are marked by a line. */
-nav[data-pill] a[aria-current="page"].border-accent {
-  border-color: transparent;
-}
-
-.nav-underline {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--accent);
-  transition:
-    transform 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+.card-glass {
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 
 .page-enter {
@@ -157,101 +212,6 @@ nav[data-pill] a[aria-current="page"].border-accent {
   from {
     opacity: 0;
     transform: translateY(10px);
-  }
-}
-
-@media (hover: hover) {
-  .nav-hover:hover {
-    background: color-mix(in srgb, var(--hover) 15%, transparent);
-    color: var(--hover);
-  }
-}
-
-/* Home page. The four steps light up in turn: each takes one quarter of the 6s loop. */
-.lift-card {
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.round-step {
-  position: relative;
-  transition: transform 0.2s ease;
-}
-
-@media (hover: hover) {
-  .lift-card:hover {
-    transform: translateY(-4px);
-    border-color: currentColor;
-    box-shadow: 0 12px 28px -16px currentColor;
-  }
-
-  .round-step:hover {
-    transform: translateY(-4px);
-  }
-}
-
-.round-dot {
-  animation: round-dot 6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * 1.5s);
-}
-
-/* Side by side only: on a phone the steps stack and a line would cross their text. */
-.round-link {
-  display: none;
-  position: absolute;
-  top: 15px;
-  right: -8px;
-  left: 40px;
-  height: 2px;
-  overflow: hidden;
-  background: var(--border);
-}
-
-.round-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, var(--tone), var(--next));
-  transform: scaleX(0);
-  transform-origin: left;
-  animation: round-link 6s linear infinite;
-  animation-delay: calc(var(--i) * 1.5s + 0.4s);
-}
-
-@media (min-width: 40rem) {
-  .round-link {
-    display: block;
-  }
-}
-
-@keyframes round-dot {
-  0%,
-  25%,
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 transparent;
-  }
-  8% {
-    transform: scale(1.2);
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--tone) 25%, transparent);
-  }
-}
-
-@keyframes round-link {
-  0% {
-    transform: scaleX(0);
-    opacity: 1;
-  }
-  18% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-  30%,
-  100% {
-    transform: scaleX(1);
-    opacity: 0;
   }
 }
 
@@ -297,7 +257,7 @@ nav[data-pill] a[aria-current="page"].border-accent {
 
 .timeline[data-ready] > li:not([data-lit]) .timeline-dot {
   background-color: var(--surface);
-  color: var(--muted);
+  color: var(--text-3);
   transform: scale(0.85);
 }
 
@@ -363,11 +323,11 @@ nav[data-pill] a[aria-current="page"].border-accent {
 }
 
 .demo-scrub-fill {
-  background: linear-gradient(90deg, var(--danger), var(--warning), var(--mint), var(--accent));
+  background: var(--gradient-brand);
 }
 
 .demo-scrub-thumb {
-  box-shadow: 0 0 10px color-mix(in srgb, var(--foreground) 45%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--text) 45%, transparent);
 }
 
 .demo-packet {
@@ -448,45 +408,6 @@ nav[data-pill] a[aria-current="page"].border-accent {
   }
 }
 
-
-/* Landing screen. */
-.hero-glow {
-  position: absolute;
-  z-index: -20;
-  top: -4rem;
-  bottom: 0;
-  left: 50%;
-  width: 100vw;
-  transform: translateX(-50%);
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 45% 55% at 74% 48%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
-    radial-gradient(ellipse 30% 35% at 62% 30%, color-mix(in srgb, var(--danger) 14%, transparent), transparent 70%),
-    radial-gradient(ellipse 30% 35% at 86% 70%, color-mix(in srgb, var(--mint) 12%, transparent), transparent 70%);
-}
-
-.hero-title {
-  font-size: clamp(4.5rem, 14vw, 12.5rem);
-  font-weight: 700;
-  line-height: 0.85;
-  letter-spacing: -0.04em;
-}
-
-.hero-title-up {
-  background: linear-gradient(100deg, var(--danger), var(--warning) 35%, var(--mint) 65%, var(--accent));
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: hero-shine 8s ease-in-out infinite alternate;
-}
-
-@keyframes hero-shine {
-  to {
-    background-position: 100% 0;
-  }
-}
-
 .hero-in {
   animation: hero-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
@@ -500,74 +421,6 @@ nav[data-pill] a[aria-current="page"].border-accent {
     opacity: 0;
     transform: translateY(24px);
   }
-}
-
-/* A pill with a round knob, like a switch: the knob slides on hover. */
-.enter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 1rem;
-  height: 3.25rem;
-  padding: 0.3rem 0.3rem 0.3rem 1.5rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(90deg, var(--danger), var(--warning), var(--mint), var(--accent)) border-box;
-  font-weight: 500;
-  transition: box-shadow 0.25s ease;
-}
-
-.enter-pill-knob {
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 999px;
-  background: var(--foreground);
-  color: var(--background);
-  transition: transform 0.25s ease;
-}
-
-@media (hover: hover) {
-  .enter-pill:hover {
-    box-shadow: 0 0 28px -6px var(--accent);
-  }
-
-  .enter-pill:hover .enter-pill-knob {
-    transform: translateX(4px) rotate(90deg);
-  }
-}
-
-.scroll-ring {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 5.5rem;
-  height: 5.5rem;
-  color: var(--foreground);
-}
-
-.scroll-ring-text {
-  position: absolute;
-  inset: 0;
-  animation: spin 18s linear infinite;
-}
-
-/* One letter per span, each turned around the centre of the ring. */
-.scroll-ring-text > span {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 1ch;
-  height: 50%;
-  margin-left: -0.5ch;
-  transform-origin: bottom center;
-  text-align: center;
-  font-size: 8px;
-  font-weight: 500;
-  line-height: 1;
-  color: var(--muted);
 }
 
 /* The intro on the landing screen, typed letter by letter. */
@@ -601,30 +454,6 @@ nav[data-pill] a[aria-current="page"].border-accent {
   }
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Section headings: a large outlined word behind the title. */
-.outline-word {
-  position: absolute;
-  z-index: -1;
-  top: -0.05em;
-  right: 0;
-  font-size: clamp(4rem, 13vw, 11rem);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--foreground) 14%, transparent);
-  pointer-events: none;
-  user-select: none;
-  white-space: nowrap;
-}
-
 
 /* Phone and tablet menu: three bars that turn into a cross, and a panel that slides open. */
 .menu-icon {
@@ -640,7 +469,7 @@ nav[data-pill] a[aria-current="page"].border-accent {
   width: 100%;
   height: 2px;
   border-radius: 2px;
-  background: var(--foreground);
+  background: var(--text);
   transition:
     transform 0.3s ease,
     opacity 0.2s ease,
@@ -694,11 +523,6 @@ nav[data-pill] a[aria-current="page"].border-accent {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-button,
-  .nav-pill,
-  .nav-underline,
-  .lift-card,
-  .round-step,
   .timeline::after,
   .timeline-dot,
   .timeline-body,
@@ -710,17 +534,13 @@ nav[data-pill] a[aria-current="page"].border-accent {
   }
 
   .page-enter,
-  .round-dot,
-  .round-link::after,
   .timeline-bullet,
   .timeline-latest[data-lit] .timeline-dot,
   .demo-pulse,
   .demo-pop,
   .demo-fade,
   .demo-draw,
-  .hero-title-up,
   .hero-in,
-  .scroll-ring-text,
   .typed-fresh,
   .mobile-menu[data-open] .mobile-menu-item {
     animation: none;

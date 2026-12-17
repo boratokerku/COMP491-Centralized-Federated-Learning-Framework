@@ -99,14 +99,14 @@ export function LiveRound({
         </Stat>
       </Stats>
 
-      <p className="text-xs text-muted">
+      <p className="text-xs text-text-3">
         {runStatus === "RUNNING" ? "Live: refreshes every 3 seconds" : `The run is ${runStatus.toLowerCase()}`}
         {updatedAt ? `, last refresh ${fmtTime(new Date(updatedAt))}` : ""}
         {detail.failure_reason ? `. The round failed: ${detail.failure_reason}` : ""}
       </p>
 
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm text-pink">
           Could not refresh ({error}). Showing the last data received.
         </p>
       )}
@@ -126,7 +126,7 @@ export function LiveRound({
 
       {detail.metrics.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-muted">Round metrics</summary>
+          <summary className="cursor-pointer text-text-3">Round metrics</summary>
           <Table head={["Metric", "Value", "Unit"]}>
             {detail.metrics.map((m) => (
               <Row key={m.metric_name}>

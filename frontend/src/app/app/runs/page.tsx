@@ -17,12 +17,12 @@ export default async function Runs() {
         <Empty>No runs yet.</Empty>
       ) : (
         <>
-          <p className="text-sm text-muted">{total} in total</p>
+          <p className="text-sm text-text-3">{total} in total</p>
           <Table head={["Run", "Name", "Status", "Strategy", "Task", "Model", "Started", "Completed"]}>
             {runs.map((r) => (
               <Row key={r.run_id}>
                 <Cell mono>
-                  <Link href={`/app/runs/${r.run_id}`} className="text-accent underline">
+                  <Link href={`/app/runs/${r.run_id}`} className="text-link underline hover:text-text">
                     {shortId(r.run_id)}
                   </Link>
                 </Cell>

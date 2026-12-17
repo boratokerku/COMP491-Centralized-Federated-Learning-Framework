@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui";
+import { Badge, pillClass } from "@/components/ui";
 import { shortId } from "@/lib/format";
 import { listRuns } from "@/lib/queries";
 
@@ -16,7 +16,7 @@ export async function RunPicker({
   const { runs } = await listRuns({ limit: 8, offset: 0 });
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted">Run</span>
+      <span className="text-sm text-text-3">Run</span>
       {runs.map((r) => {
         const active = r.run_id === current;
         return (
@@ -24,12 +24,10 @@ export async function RunPicker({
             key={r.run_id}
             href={`${base}?${param}=${r.run_id}`}
             aria-current={active ? "true" : undefined}
-            className={`flex items-center gap-2 rounded-full border px-3 py-1 ${
-              active ? "border-accent bg-accent-soft" : "border-border hover:bg-surface"
-            }`}
+            className={pillClass(active)}
           >
-            {r.name} <span className="font-mono text-xs text-muted">{shortId(r.run_id)}</span>
-            <Badge value={r.status} />
+            {r.name} <span className={`font-mono text-xs ${active ? "text-on-accent/70" : "text-text-3"}`}>{shortId(r.run_id)}</span>
+            {active ? <span className="text-xs">{r.status.replaceAll("_", " ").toLowerCase()}</span> : <Badge value={r.status} />}
           </Link>
         );
       })}

@@ -29,11 +29,11 @@ export default async function Reports() {
               <Cell>{fmtTime(r.completed_at)}</Cell>
               <Cell>
                 {r.report ? (
-                  <Link href={`/app/reports/${r.run_id}`} className="text-accent underline">
+                  <Link href={`/app/reports/${r.run_id}`} className="text-link underline hover:text-text">
                     Open
                   </Link>
                 ) : (
-                  <span className="text-muted">not generated (cfl-report {shortId(r.run_id)}…)</span>
+                  <span className="text-text-3">not generated (cfl-report {shortId(r.run_id)}…)</span>
                 )}
               </Cell>
             </Row>

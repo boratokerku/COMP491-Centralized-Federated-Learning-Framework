@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { logout } from "@/app/login/actions";
 import { NavLink } from "@/components/nav-link";
-import { NavPill } from "@/components/nav-pill";
-import { Logo } from "@/components/ui";
+import { buttonClass, Chip, Logo } from "@/components/ui";
 import { currentUser } from "@/lib/auth/guard";
 
 const tabs = [
@@ -26,27 +25,24 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   if (!user) return <>{children}</>;
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-border bg-bg/70 backdrop-blur-[12px]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 pt-3">
           <div className="flex items-center gap-3">
-            <Link href="/app" className="flex items-center gap-2 font-semibold">
-              <Logo />
+            <Link href="/app" className="flex items-center gap-2.5 font-display text-lg font-bold">
+              <span className="[&>svg]:h-6 [&>svg]:w-6">
+                <Logo />
+              </span>
               FedUp
             </Link>
-            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">
-              Internal area
-            </span>
+            <Chip tone="violet">Internal area</Chip>
           </div>
-          <div className="flex items-center gap-4 text-sm">
-            <Link href="/" className="text-muted hover:text-foreground">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <Link href="/" className="text-text-3 hover:text-text">
               Project site &#8599;
             </Link>
-            <form action={logout} className="flex items-center gap-2">
-              <span className="text-muted">{user}</span>
-              <button
-                type="submit"
-                className="rounded-md border border-border px-2.5 py-1 hover:bg-surface"
-              >
+            <form action={logout} className="flex items-center gap-3">
+              <span className="text-text-2">{user}</span>
+              <button type="submit" className={`${buttonClass("secondary")} min-h-11!`}>
                 Sign out
               </button>
             </form>
@@ -54,9 +50,8 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         </div>
         <nav
           aria-label="Internal area"
-          className="relative mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4"
+          className="mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-6 py-3 [scrollbar-width:thin]"
         >
-          <NavPill underline />
           {tabs.map((t) => (
             <NavLink key={t.href} href={t.href} exact={t.exact} variant="tab">
               {t.label}

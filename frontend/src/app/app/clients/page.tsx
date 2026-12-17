@@ -20,7 +20,7 @@ export default async function Clients() {
           {clients.map((c) => (
             <Row key={c.client_id}>
               <Cell>
-                <Link href={`/app/clients/${encodeURIComponent(c.client_id)}`} className="text-accent underline">
+                <Link href={`/app/clients/${encodeURIComponent(c.client_id)}`} className="text-link underline hover:text-text">
                   {c.client_id}
                 </Link>
               </Cell>

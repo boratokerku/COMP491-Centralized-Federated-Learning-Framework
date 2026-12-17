@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Badge,
+  buttonClass,
   Card,
   Cell,
   Empty,
@@ -68,16 +69,16 @@ export default async function Overview() {
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-semibold">{run.name}</h2>
-              <p className="text-sm text-muted">
+              <h2 className="t-h3">{run.name}</h2>
+              <p className="text-sm text-text-3">
                 {run.strategy} on {run.task_name}, model v{run.model_version}, started {fmtTime(run.started_at)}
               </p>
             </div>
             <div className="flex gap-2 text-sm">
-              <Link href={`/app/rounds?run=${run.run_id}`} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-background hover:opacity-90">
+              <Link href={`/app/rounds?run=${run.run_id}`} className={buttonClass("primary")}>
                 Live round
               </Link>
-              <Link href={`/app/runs/${run.run_id}`} className="rounded-lg border border-border px-3 py-1.5 hover:bg-surface">
+              <Link href={`/app/runs/${run.run_id}`} className={buttonClass("secondary")}>
                 Run details
               </Link>
             </div>
@@ -91,17 +92,17 @@ export default async function Overview() {
         <Section title="Needs attention">
           <ul className="space-y-2 text-sm">
             {failedRounds > 0 && (
-              <li className="rounded-lg border border-danger bg-danger-soft p-3">
+              <li className="rounded-2xl border border-pink/40 bg-pink/8 p-3">
                 {failedRounds} failed round{failedRounds > 1 ? "s" : ""} in the latest run.{" "}
-                <Link href={`/app/runs/${run?.run_id}`} className="underline">
+                <Link href={`/app/runs/${run?.run_id}`} className="text-link underline hover:text-text">
                   See why
                 </Link>
               </li>
             )}
             {failedConformance.map((c) => (
-              <li key={c.client_id} className="rounded-lg border border-danger bg-danger-soft p-3">
+              <li key={c.client_id} className="rounded-2xl border border-pink/40 bg-pink/8 p-3">
                 {c.client_id} failed the conformance check ({c.latest_conformance?.reason_code ?? "no reason recorded"}).{" "}
-                <Link href={`/app/clients/${encodeURIComponent(c.client_id)}`} className="underline">
+                <Link href={`/app/clients/${encodeURIComponent(c.client_id)}`} className="text-link underline hover:text-text">
                   Details
                 </Link>
               </li>
@@ -131,9 +132,9 @@ export default async function Overview() {
       <Section title="Where to look">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {areas.map(([href, title, text]) => (
-            <Link key={href} href={href} className="rounded-xl border border-border p-4 hover:bg-surface">
+            <Link key={href} href={href} className="rounded-[24px] border border-border bg-surface p-5 transition-colors hover:border-border-strong hover:bg-white/[0.04]">
               <div className="font-medium">{title}</div>
-              <div className="mt-1 text-sm text-muted">{text}</div>
+              <div className="mt-1 text-sm text-text-3">{text}</div>
             </Link>
           ))}
         </div>

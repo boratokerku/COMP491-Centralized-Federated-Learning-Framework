@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass, Cell, Row, Table } from "@/components/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   buildFrames,
@@ -37,12 +38,12 @@ const NARROW_STAGE = {
   boxH: 54,
 };
 
-const GREEN = "#059669";
-const BLUE = "var(--accent)";
-const RED = "var(--danger)";
-const AMBER = "var(--warning)";
+const GREEN = "var(--green)";
+const BLUE = "var(--blue)";
+const RED = "var(--pink)";
+const AMBER = "var(--amber)";
 const NODE_COLORS: Record<ClientState, string> = {
-  idle: "var(--muted)",
+  idle: "var(--text-3)",
   checking: BLUE,
   blocked: RED,
   training: AMBER,
@@ -75,7 +76,7 @@ const COORDINATOR_LABEL: Record<CoordinatorState, string> = {
   failed: "round failed",
 };
 
-const PICK_TONES = [RED, AMBER, BLUE, "var(--mint)"];
+const PICK_TONES = [RED, AMBER, BLUE, "var(--green)"];
 
 const vars = (values: Record<string, string>) => values as CSSProperties;
 
@@ -157,13 +158,13 @@ function ScenarioPanel({ scenario, index }: { scenario: Scenario; index: number 
     <div className="space-y-4">
       <div>
         <h2 className="font-semibold">{scenario.title}</h2>
-        <p className="mt-1 text-sm text-muted">{scenario.problem}</p>
+        <p className="mt-1 text-sm text-text-3">{scenario.problem}</p>
       </div>
-      <div className="rounded-lg border border-border bg-surface p-3">
-        <h3 className="text-xs font-medium text-muted">What the system logs</h3>
+      <div className="rounded-2xl border border-border bg-surface p-3">
+        <h3 className="text-xs font-medium text-text-3">What the system logs</h3>
         <ol className="mt-2 min-h-32 space-y-1 font-mono text-xs">
           {events.map((e) => (
-            <li key={e.i} className={e.i === index ? "demo-fade break-words font-semibold" : "break-words text-muted"}>
+            <li key={e.i} className={e.i === index ? "demo-fade break-words font-semibold" : "break-words text-text-3"}>
               {e.name}
               {e.detail && <span className="font-normal"> · {e.detail}</span>}
             </li>
@@ -171,7 +172,7 @@ function ScenarioPanel({ scenario, index }: { scenario: Scenario; index: number 
         </ol>
       </div>
       {finished && (
-        <p className="demo-fade rounded-lg border-l-4 p-3 text-sm" style={{ borderColor: GREEN }}>
+        <p className="demo-fade rounded-2xl border-l-4 p-3 text-sm" style={{ borderColor: GREEN }}>
           <strong>Result:</strong> {scenario.outcome}
         </p>
       )}
@@ -183,7 +184,7 @@ function PacketShape({ packet }: { packet: Packet }) {
   const text = (value: string, width: number) => (
     <>
       <rect x={-width / 2} y={-8} width={width} height={16} rx={4} fill="var(--accent)" />
-      <text textAnchor="middle" y={4} fontSize={10} fontWeight={600} fill="var(--background)">
+      <text textAnchor="middle" y={4} fontSize={10} fontWeight={600} fill="var(--bg)">
         {value}
       </text>
     </>
@@ -208,7 +209,7 @@ function PacketShape({ packet }: { packet: Packet }) {
       return (
         <>
           <circle r={8} fill={RED} />
-          <text textAnchor="middle" y={4} fontSize={12} fontWeight={700} fill="var(--background)">
+          <text textAnchor="middle" y={4} fontSize={12} fontWeight={700} fill="var(--bg)">
             !
           </text>
         </>
@@ -300,7 +301,7 @@ function Stage({ frame, clients, animate, ms, id }: { frame: Frame; clients: str
         opacity={linked || frame.database ? 1 : 0.5}
       />
 
-      <rect x={GATE.x} y={GATE.y} width={GATE.w} height={GATE.h} rx={8} fill="var(--background)" stroke={gatewayColor} strokeWidth={gateway ? 2 : 1.5} />
+      <rect x={GATE.x} y={GATE.y} width={GATE.w} height={GATE.h} rx={8} fill="var(--bg)" stroke={gatewayColor} strokeWidth={gateway ? 2 : 1.5} />
       <text x={GATE.x + 14} y={gateY + 4.5} fontSize={13} fontWeight={650} fill="currentColor">
         Gateway
       </text>
@@ -328,7 +329,7 @@ function Stage({ frame, clients, animate, ms, id }: { frame: Frame; clients: str
         width={COORD.w}
         height={COORD.h}
         rx={8}
-        fill="var(--background)"
+        fill="var(--bg)"
         stroke={coordinatorColor}
         strokeWidth={2}
         className={frame.coordinator === "aggregating" ? "demo-pulse" : undefined}
@@ -374,7 +375,7 @@ function Stage({ frame, clients, animate, ms, id }: { frame: Frame; clients: str
         width={DB.w}
         height={DB.h}
         rx={6}
-        fill="var(--background)"
+        fill="var(--bg)"
         stroke={database ? "var(--accent)" : "currentColor"}
         strokeWidth={database ? 2 : 1}
         strokeDasharray={database ? undefined : "3 3"}
@@ -395,7 +396,7 @@ function Stage({ frame, clients, animate, ms, id }: { frame: Frame; clients: str
         return (
           <g key={c}>
             <rect x={x - W / count / 2 + 3} y={CLIENT_TOP - 8} width={W / count - 6} height={H - CLIENT_TOP + 6} rx={10} fill="none" stroke="currentColor" strokeDasharray="2 4" opacity={0.3} />
-            <rect x={x - boxW / 2} y={CLIENT_TOP} width={boxW} height={boxH} rx={8} fill="var(--background)" stroke={color} strokeWidth={2.5} />
+            <rect x={x - boxW / 2} y={CLIENT_TOP} width={boxW} height={boxH} rx={8} fill="var(--bg)" stroke={color} strokeWidth={2.5} />
             <text x={x} y={CLIENT_TOP + boxH * 0.36} textAnchor="middle" fontSize={13} fontWeight={650} fill="currentColor">
               {c}
             </text>
@@ -418,7 +419,7 @@ function Stage({ frame, clients, animate, ms, id }: { frame: Frame; clients: str
             {out && (
               <g transform={`translate(${x + boxW / 2 - 4} ${CLIENT_TOP + 4})`} className="demo-pop">
                 <circle r={9} fill={RED} />
-                <path d="M-3.5 -3.5 L3.5 3.5 M3.5 -3.5 L-3.5 3.5" stroke="var(--background)" strokeWidth={2} />
+                <path d="M-3.5 -3.5 L3.5 3.5 M3.5 -3.5 L-3.5 3.5" stroke="var(--bg)" strokeWidth={2} />
               </g>
             )}
             <g transform={`translate(${x - 31} ${CLIENT_TOP + boxH + 14})`} fill="currentColor">
@@ -496,7 +497,7 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
   const glide = (property: string) =>
     reduced ? "none" : `${property} ${playing ? ms : 150}ms ${playing ? "linear" : "ease-out"}`;
   const chapters = frames.flatMap((f, i) => (f.chapter ? [{ label: f.chapter, i }] : []));
-  const button = "rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface disabled:opacity-40";
+  const button = `${buttonClass("secondary")} px-4!`;
   const picks: { id: string | null; title: string; problem: string }[] = [
     { id: null, title: "The full run", problem: `${demo.rounds.length} rounds, from the first model to the last` },
     ...scenarios,
@@ -505,7 +506,7 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
   return (
     <div className="space-y-10">
       <div className="space-y-2">
-        <h2 className="text-sm font-medium text-muted">Watch the full run, or one failure on its own</h2>
+        <h2 className="text-sm font-medium text-text-3">Watch the full run, or one failure on its own</h2>
         <div role="group" aria-label="What to watch" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {picks.map((p, i) => {
             const active = p.id === scenarioId;
@@ -515,11 +516,11 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => watch(p.id)}
-                className="demo-pick rounded-lg border border-border p-3 text-left text-sm"
+                className="demo-pick min-h-11 rounded-2xl border border-border p-3 text-left text-sm"
                 style={vars({ "--tone": PICK_TONES[i % PICK_TONES.length] })}
               >
                 <span className="demo-pick-title block font-semibold">{p.title}</span>
-                <span className="mt-1 hidden text-xs text-muted sm:block">{p.problem}</span>
+                <span className="mt-1 hidden text-xs text-text-3 sm:block">{p.problem}</span>
               </button>
             );
           })}
@@ -532,18 +533,18 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
 
       <div className="grid items-start gap-10 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-5">
-          <div aria-live="polite" className="min-h-24 rounded-xl border-l-4 border-accent bg-accent-soft p-4">
+          <div aria-live="polite" className="min-h-24 rounded-2xl border-l-4 border-accent bg-accent/12 p-4">
             <p key={frame.caption} className="demo-fade text-base">
               {frame.caption}
             </p>
-            {frame.event && <p className="mt-1 break-words font-mono text-xs text-muted">{frame.event.name}</p>}
+            {frame.event && <p className="mt-1 break-words font-mono text-xs text-text-3">{frame.event.name}</p>}
           </div>
 
-          <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
+          <div className="space-y-4 rounded-2xl border border-border bg-surface p-4">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                className="rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-background hover:opacity-90"
+                className={`${buttonClass("primary")} px-5!`}
                 onClick={() => {
                   if (index >= last) {
                     setIndex(0);
@@ -563,13 +564,13 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
               </button>
               <label className="flex items-center gap-2 text-sm">
                 Speed
-                <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="rounded border border-border bg-transparent px-1 py-1">
+                <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="min-h-11 rounded-[14px] border border-border-strong bg-surface-input px-3">
                   <option value={0.5}>0.5x</option>
                   <option value={1}>1x</option>
                   <option value={2}>2x</option>
                 </select>
               </label>
-              <span className="ml-auto rounded-full bg-accent-soft px-3 py-1 text-sm font-medium text-accent">
+              <span className="ml-auto rounded-full bg-accent/12 px-3 py-1 text-sm font-medium text-accent">
                 {scenario ? `Step ${index + 1} of ${frames.length}` : `Round ${frame.round} of ${demo.rounds.length}`}
               </span>
             </div>
@@ -583,7 +584,7 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
                 <span
                   key={c.i}
                   aria-hidden
-                  className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-foreground/70"
+                  className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-text/70"
                   style={{ left: `${(c.i / last) * 100}%` }}
                 />
               ))}
@@ -598,14 +599,14 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
               />
               <span
                 aria-hidden
-                className="demo-scrub-thumb pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground peer-hover:h-5 peer-hover:w-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+                className="demo-scrub-thumb pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-text peer-hover:h-5 peer-hover:w-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
                 style={{ left: `${position}%`, transition: glide("left") }}
               />
             </div>
 
             {chapters.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-muted">Jump to</span>
+                <span className="text-text-3">Jump to</span>
                 {chapters.map((c) => (
                   <button key={c.i} type="button" className={button} onClick={() => jump(c.i)}>
                     {c.label}
@@ -620,33 +621,22 @@ export function DemoPlayer({ demo }: { demo: DemoRun }) {
       </div>
 
       {!scenario && (
-        <details className="rounded-xl border border-border text-sm">
+        <details className="rounded-2xl border border-border text-sm">
           <summary className="cursor-pointer px-4 py-3 font-medium">Results of every round as a table</summary>
-          <div className="overflow-x-auto">
-            <table className="w-full border-t border-border text-left">
-              <thead>
-                <tr className="border-b border-border text-muted">
-                  <th className="px-2 py-1">Round</th>
-                  <th className="px-2 py-1">Clients that reported</th>
-                  <th className="px-2 py-1">F1</th>
-                  <th className="px-2 py-1">ROC-AUC</th>
-                  <th className="px-2 py-1">PR-AUC</th>
-                </tr>
-              </thead>
-              <tbody>
-                {demo.rounds.map((r) => (
-                  <tr key={r.round} className="border-b border-border">
-                    <td className="px-2 py-1">{r.round}</td>
-                    <td className="px-2 py-1">
-                      {r.participants.filter((p) => p.status === "UPDATE_ACCEPTED").length} of {r.participants.length}
-                    </td>
-                    <td className="px-2 py-1">{r.f1.toFixed(3)}</td>
-                    <td className="px-2 py-1">{r.rocAuc.toFixed(3)}</td>
-                    <td className="px-2 py-1">{r.prAuc.toFixed(3)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            <Table head={["Round", "Clients that reported", "F1", "ROC-AUC", "PR-AUC"]}>
+              {demo.rounds.map((r) => (
+                <Row key={r.round}>
+                  <Cell>{r.round}</Cell>
+                  <Cell>
+                    {r.participants.filter((p) => p.status === "UPDATE_ACCEPTED").length} of {r.participants.length}
+                  </Cell>
+                  <Cell>{r.f1.toFixed(3)}</Cell>
+                  <Cell>{r.rocAuc.toFixed(3)}</Cell>
+                  <Cell>{r.prAuc.toFixed(3)}</Cell>
+                </Row>
+              ))}
+            </Table>
           </div>
         </details>
       )}

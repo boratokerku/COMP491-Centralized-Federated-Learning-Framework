@@ -58,7 +58,7 @@ function start(canvas: HTMLCanvasElement, moving: boolean) {
 
   const css = getComputedStyle(canvas);
   const v = (name: string) => css.getPropertyValue(name).trim();
-  const [danger, warning, accent, mint, lilac, fg] = ["--danger", "--warning", "--accent", "--mint", "--lilac", "--foreground"].map(v);
+  const [danger, warning, accent, mint, lilac, fg] = ["--pink", "--amber", "--blue", "--green", "--violet", "--text"].map(v);
   const brand = [danger, warning, accent, lilac];
   const sprites = new Map([danger, warning, accent, mint, lilac, fg].map((c) => [c, sprite(c)]));
 
@@ -280,7 +280,7 @@ function start(canvas: HTMLCanvasElement, moving: boolean) {
     ctx.globalCompositeOperation = "source-over";
     const core = 16 + pulse * 4;
     const g = ctx.createRadialGradient(cx - core * 0.3, cy - core * 0.35, 0, cx, cy, core);
-    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0, "white");
     g.addColorStop(0.45, mint);
     g.addColorStop(1, rgba(mint, 0.6));
     ctx.globalAlpha = 1;

@@ -1,25 +1,11 @@
 import type { ReactNode } from "react";
 
-/** A section heading with a large outlined word behind it. */
-export function SectionTitle({
-  outline,
-  eyebrow,
-  children,
-  from = "right",
-}: {
-  outline: string;
-  /** Which edge the outlined word is pinned to; "left" for narrow columns. */
-  from?: "left" | "right";
-  eyebrow: string;
-  children: ReactNode;
-}) {
+/** Eyebrow label above a section title. */
+export function SectionTitle({ eyebrow, children }: { eyebrow: string; children: ReactNode }) {
   return (
-    <div className="reveal relative isolate pt-10">
-      <span aria-hidden className="outline-word" style={from === "left" ? { left: 0, right: "auto" } : undefined}>
-        {outline}
-      </span>
-      <p className="text-xs font-medium uppercase tracking-[0.25em] text-muted">{eyebrow}</p>
-      <h2 className="section-h2 mt-3 max-w-[22ch] font-semibold">{children}</h2>
+    <div className="reveal pt-10">
+      <p className="t-eyebrow">{eyebrow}</p>
+      <h2 className="section-h2 mt-3 max-w-[22ch] font-display font-bold">{children}</h2>
     </div>
   );
 }

@@ -2,56 +2,34 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
-/** A menu link that shows when it is the current page. `exact` for "/" and "/app". */
+/** A menu pill that shows when it is the current page: always violet. `exact` for "/" and "/app". */
 export function NavLink({
   href,
   exact,
-  variant = "top",
-  hover,
+  variant = "pill",
   children,
 }: {
   href: string;
   exact?: boolean;
-  variant?: "top" | "tab" | "pill";
-  /** Colour on hover, for the top menu. */
-  hover?: string;
+  /** "pill" is the public menu; "tab" is the same look, a step smaller, for the internal area. */
+  variant?: "tab" | "pill";
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-  if (variant === "pill") {
-    return (
-      <Link
-        href={href}
-        aria-current={active ? "page" : undefined}
-        className={`inline-flex min-h-11 items-center rounded-full px-5 py-3 font-[family-name:var(--font-space-grotesk)] text-[17px] font-medium leading-none transition-colors duration-150 focus-visible:rounded-full! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[#8B7CFF]! ${
-          active ? "bg-[#8B7CFF] text-[#0B0820]" : "text-[#A9A9BE] hover:bg-white/[0.06] hover:text-white"
-        }`}
-      >
-        {children}
-      </Link>
-    );
-  }
-  const base =
-    variant === "tab"
-      ? "whitespace-nowrap border-b-2 px-3 py-3 text-sm transition-colors"
-      : "rounded-md px-2.5 py-1.5 text-sm transition-colors";
-  const state =
-    variant === "tab"
-      ? active
-        ? "border-accent font-medium text-foreground"
-        : "border-transparent text-muted hover:text-foreground"
-      : active
-        ? "bg-accent-soft font-medium text-accent"
-        : "text-muted hover:bg-surface hover:text-foreground";
+  const size =
+    variant === "pill"
+      ? "px-5 py-3 text-[17px]"
+      : "whitespace-nowrap px-4 py-2.5 text-[15px]";
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`${base} ${state} ${hover ? "nav-hover" : ""}`}
-      style={hover ? ({ "--hover": hover } as CSSProperties) : undefined}
+      className={`inline-flex min-h-11 items-center rounded-full font-display font-medium leading-none transition-colors duration-150 ${size} ${
+        active ? "bg-accent text-on-accent" : "text-text-3 hover:bg-white/[0.06] hover:text-text"
+      }`}
     >
       {children}
     </Link>

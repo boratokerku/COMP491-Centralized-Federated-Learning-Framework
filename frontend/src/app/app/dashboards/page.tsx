@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RunPicker } from "@/components/run-picker";
-import { Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader, Panel } from "@/components/ui";
 import { requireUser } from "@/lib/auth/guard";
 import { defaultRunId, getRun } from "@/lib/queries";
 
@@ -24,16 +24,18 @@ export default async function Dashboards({ searchParams }: PageProps<"/app/dashb
       <PageHeader title="Dashboards" description="Grafana panels for one run: round state, durations, failures, global and per-client metrics, and communication." />
       <RunPicker base="/app/dashboards" param="run" current={run.run_id} />
       <p className="text-sm">
-        <a href={path} className="text-accent underline">
+        <a href={path} className="text-link underline hover:text-text">
           Open in Grafana
         </a>
       </p>
-      <iframe
-        key={run.run_id}
-        src={`${path}&kiosk&theme=dark`}
-        title="Grafana: CFL Run Overview"
-        className="h-[2850px] w-full rounded-xl border border-border"
-      />
+      <Panel className="overflow-hidden p-2! sm:p-2!">
+        <iframe
+          key={run.run_id}
+          src={`${path}&kiosk&theme=dark`}
+          title="Grafana: CFL Run Overview"
+          className="h-[2850px] w-full rounded-[20px] border-0"
+        />
+      </Panel>
     </div>
   );
 }

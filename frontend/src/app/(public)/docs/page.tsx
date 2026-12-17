@@ -105,18 +105,20 @@ export default function Docs() {
   return (
     <div className="space-y-8">
       <PageHeader
+        variant="public"
+        eyebrow="Documentation"
         title="Documentation"
         description="The documents live in the GitHub repository. Each card below links to the ones you need."
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {docs.map((d) => (
           <Card key={d.title} className="flex flex-col">
-            <h2 className="font-semibold">{d.title}</h2>
-            <p className="mt-1 flex-1 text-sm text-muted">{d.text}</p>
+            <h2 className="t-h3">{d.title}</h2>
+            <p className="mt-2 flex-1 text-[15px] text-text-2">{d.text}</p>
             <ul className="mt-4 space-y-1 text-sm">
               {d.links.map((l) => (
                 <li key={l.href}>
-                  <a href={l.href} className="text-accent hover:underline">
+                  <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-link hover:text-text">
                     {l.label} &rarr;
                   </a>
                 </li>
@@ -128,33 +130,34 @@ export default function Docs() {
 
       <section className="space-y-4">
         <div className="space-y-1">
-          <h2 className="section-h2 font-semibold">Security and privacy</h2>
-          <p className="body-fluid max-w-[65ch] text-muted">What protects a training run, and where that protection ends.</p>
+          <p className="t-eyebrow">Security</p>
+          <h2 className="t-h2">Security and privacy</h2>
+          <p className="max-w-[65ch] text-base text-text-2">What protects a training run, and where that protection ends.</p>
         </div>
 
-        <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Always on</h3>
+        <h3 className="t-eyebrow pt-4">Always on</h3>
         <div className="grid gap-4 sm:grid-cols-3">
           {alwaysOn.map(([title, text]) => (
             <Card key={title}>
-              <h4 className="font-semibold">{title}</h4>
-              <p className="mt-1 text-sm text-muted">{text}</p>
+              <h4 className="t-h3">{title}</h4>
+              <p className="mt-2 text-[15px] text-text-2">{text}</p>
             </Card>
           ))}
         </div>
 
-        <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Optional, off by default</h3>
+        <h3 className="t-eyebrow pt-4">Optional, off by default</h3>
         <div className="grid gap-4 sm:grid-cols-3">
           {optional.map((o) => (
             <Card key={o.title}>
-              <h4 className="font-semibold">{o.title}</h4>
-              <p className="mt-1 text-sm text-muted">{o.text}</p>
+              <h4 className="t-h3">{o.title}</h4>
+              <p className="mt-2 text-[15px] text-text-2">{o.text}</p>
             </Card>
           ))}
         </div>
 
         <Card>
-          <h3 className="font-semibold">Limits</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
+          <h3 className="t-h3">Limits</h3>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] text-text-2">
             {limits.map((l) => (
               <li key={l}>{l}</li>
             ))}
@@ -162,7 +165,7 @@ export default function Docs() {
           <ul className="mt-4 space-y-1 text-sm">
             {securityLinks.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className="text-accent hover:underline">
+                <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-link hover:text-text">
                   {l.label} &rarr;
                 </a>
               </li>

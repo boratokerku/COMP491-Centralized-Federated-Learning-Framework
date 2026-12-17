@@ -12,16 +12,13 @@ function tick(v: number): string {
 const H = 240;
 const PAD = { l: 44, r: 12, t: 12, b: 32 };
 const COLORS = [
-  "#0080fe",
-  "#ffbf00",
-  "#059669",
-  "#ff003f",
-  "#8b5cf6",
-  "#06b6d4",
-  "#f97316",
-  "#ec4899",
-  "#64748b",
-  "#9ba5a1",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+  "var(--chart-7)",
 ];
 
 // Small dependency-free SVG line chart, rendered on the server.
@@ -52,22 +49,22 @@ export function LineChart({
 
   return (
     <figure className="space-y-1">
-      <figcaption className="text-sm font-medium">{title}</figcaption>
+      <figcaption className="text-sm font-medium text-text-2">{title}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="w-full max-w-xl">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={sy(t)} y2={sy(t)} stroke="currentColor" opacity={0.12} />
-            <text x={PAD.l - 6} y={sy(t) + 4} textAnchor="end" fontSize={10} fill="currentColor">
+            <line x1={PAD.l} x2={W - PAD.r} y1={sy(t)} y2={sy(t)} stroke="var(--chart-grid)" />
+            <text x={PAD.l - 6} y={sy(t) + 4} textAnchor="end" fontSize={10} fill="var(--text-3)">
               {tick(t)}
             </text>
           </g>
         ))}
         {rounds.map((r) => (
-          <text key={r} x={sx(r)} y={H - 12} textAnchor="middle" fontSize={10} fill="currentColor">
+          <text key={r} x={sx(r)} y={H - 12} textAnchor="middle" fontSize={10} fill="var(--text-3)">
             {r}
           </text>
         ))}
-        <text x={PAD.l} y={H - 1} fontSize={10} fill="currentColor" opacity={0.6}>
+        <text x={PAD.l} y={H - 1} fontSize={10} fill="var(--text-3)">
           round | {yLabel}
         </text>
         {series.map((s, i) => (
@@ -83,10 +80,10 @@ export function LineChart({
           </g>
         ))}
       </svg>
-      <div className="flex flex-wrap gap-3 text-xs">
+      <div className="flex flex-wrap gap-3 text-xs text-text-3">
         {series.map((s, i) => (
           <span key={s.label} className="flex items-center gap-1">
-            <span className="inline-block h-2 w-3" style={{ background: COLORS[i % COLORS.length] }} />
+            <span className="inline-block h-2 w-3 rounded-sm" style={{ background: COLORS[i % COLORS.length] }} />
             {s.label}
           </span>
         ))}

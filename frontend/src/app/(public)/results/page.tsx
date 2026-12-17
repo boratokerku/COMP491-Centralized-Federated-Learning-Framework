@@ -96,6 +96,8 @@ export default function Results() {
   return (
     <div className="space-y-10">
       <PageHeader
+        variant="public"
+        eyebrow="Results"
         title="Results"
         description="Federated training with four clients over 20 rounds, compared with training on pooled data and training alone. Scores are measured on a test set that no client trains on."
       />
@@ -109,11 +111,11 @@ export default function Results() {
         return (
           <section key={d.key} className="space-y-4">
             <div className="space-y-1">
-              <h2 className="section-h2 font-semibold">{d.title}</h2>
-              <p className="body-fluid max-w-[65ch] text-muted">{d.about}</p>
+              <h2 className="t-h2">{d.title}</h2>
+              <p className="mt-3 max-w-[65ch] text-base text-text-2">{d.about}</p>
             </div>
 
-            <ul className="body-fluid max-w-[65ch] list-disc space-y-1 pl-5 text-muted">
+            <ul className="max-w-[65ch] list-disc space-y-1.5 pl-5 text-base text-text-2">
               {d.findings.map((f) => (
                 <li key={f}>{f}</li>
               ))}
@@ -127,7 +129,7 @@ export default function Results() {
                     <Cell key={m}>
                       <span className="whitespace-nowrap tabular-nums">
                         {cases[key][m][0].toFixed(3)}
-                        <span className="text-muted"> ± {cases[key][m][1].toFixed(3)}</span>
+                        <span className="text-xs text-text-3"> ± {cases[key][m][1].toFixed(3)}</span>
                       </span>
                     </Cell>
                   ))}
@@ -153,12 +155,12 @@ export default function Results() {
       <PrivacyResults />
 
       <Card>
-        <h2 className="font-semibold">How to read these numbers</h2>
-        <p className="mt-2 text-sm text-muted">
+        <h2 className="t-h3">How to read these numbers</h2>
+        <p className="mt-3 text-[15px] text-text-2">
           IID means every client has the same share of each class. With label skew, the class shares differ strongly
           between clients (Dirichlet split, α = 0.3). The baselines use the IID client splits.
         </p>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] text-text-2">
           {limits.map((l) => (
             <li key={l}>{l}</li>
           ))}
@@ -166,7 +168,7 @@ export default function Results() {
         <ul className="mt-4 space-y-1 text-sm">
           {links.map((l) => (
             <li key={l.href}>
-              <a href={l.href} className="text-accent hover:underline">
+              <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-link hover:text-text">
                 {l.label} &rarr;
               </a>
             </li>
@@ -175,8 +177,8 @@ export default function Results() {
       </Card>
 
       <section className="space-y-2">
-        <h2 className="section-h2 font-semibold">Poster and demo video</h2>
-        <p className="text-sm text-muted">They will be published here when they are ready.</p>
+        <h2 className="t-h2">Poster and demo video</h2>
+        <p className="text-[15px] text-text-2">They will be published here when they are ready.</p>
       </section>
     </div>
   );
@@ -188,7 +190,7 @@ const fmt = (c?: F) =>
   c ? (
     <span className="whitespace-nowrap tabular-nums">
       {c.f1[0].toFixed(3)}
-      <span className="text-muted"> ± {c.f1[1].toFixed(3)}</span>
+      <span className="text-xs text-text-3"> ± {c.f1[1].toFixed(3)}</span>
     </span>
   ) : (
     "-"
@@ -218,13 +220,13 @@ function Robustness() {
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h2 className="section-h2 font-semibold">One malicious client</h2>
-        <p className="body-fluid max-w-[65ch] text-muted">
+        <h2 className="t-h2">One malicious client</h2>
+        <p className="max-w-[65ch] text-base text-text-2">
           One of the four clients (client_3) attacks the training. “Label flip” trains on flipped labels. “Sign flip”
           uploads its update with the sign reversed, ×1 or ×5 as large. Numbers are F1 on the held-out test set.
         </p>
       </div>
-      <ul className="body-fluid max-w-[65ch] list-disc space-y-1 pl-5 text-muted">
+      <ul className="max-w-[65ch] list-disc space-y-1.5 pl-5 text-base text-text-2">
         <li>
           With IID clients, FedMedian is the only method that holds up against a strong attack. On SMS Spam it keeps
           0.860 F1 under sign flip ×5 while FedAvg falls to 0.022. On Bank Marketing it keeps 0.503.
@@ -239,7 +241,7 @@ function Robustness() {
         const cases = extra.poisoning[task] as Record<string, F>;
         return (
           <div key={task} className="space-y-2">
-            <h3 className="text-sm font-semibold">{title}</h3>
+            <h3 className="t-h3">{title}</h3>
             <Table head={["Method", "Clients", ...attacks.map(([, l]) => l)]}>
               {["iid", "label_skew"].flatMap((split) =>
                 ["fedavg", "fedadam", "fednova", "fedmedian"].map((st) => (
@@ -270,8 +272,8 @@ function PrivacyResults() {
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h2 className="section-h2 font-semibold">With the privacy modes on</h2>
-        <p className="body-fluid max-w-[65ch] text-muted">
+        <h2 className="t-h2">With the privacy modes on</h2>
+        <p className="max-w-[65ch] text-base text-text-2">
           The same methods with clipping, noise and secure aggregation (SecAgg+) switched on, next to the runs without
           them. The noise does not come with a formal privacy guarantee.
         </p>
@@ -281,7 +283,7 @@ function PrivacyResults() {
         const priv = extra.privacy[task] as Record<string, F>;
         return (
           <div key={task} className="space-y-2">
-            <h3 className="text-sm font-semibold">{title}</h3>
+            <h3 className="t-h3">{title}</h3>
             <Table head={["Method", "IID", "IID + privacy", "Label skew", "Label skew + privacy"]}>
               {["fedavg", "fedprox", "fedadam", "fednova"].map((st) => {
                 const [iid, iidP] = pair(plain, priv, st, "iid");

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image, { type StaticImageData } from "next/image";
-import { Card, PageHeader } from "@/components/ui";
+import { buttonClass, Card, PageHeader } from "@/components/ui";
 import { REPO_URL, advisors, team } from "@/content/site";
 import barisAkgun from "../../../../team/baris_akgun.png";
 import boraToker from "../../../../team/bora_toker.png";
@@ -32,7 +32,7 @@ function Avatar({ name }: { name: string }) {
   if (!photo) {
     return (
       <span
-        className={`grid ${dims} shrink-0 place-items-center rounded-full bg-accent text-2xl font-semibold text-background`}
+        className={`grid ${dims} shrink-0 place-items-center rounded-full bg-accent text-2xl font-semibold text-on-accent`}
       >
         {initials(name)}
       </span>
@@ -57,13 +57,12 @@ export default function Team() {
   return (
     <div className="space-y-8">
       <PageHeader
+        variant="public"
+        eyebrow="People"
         title="Team FedUp"
         description="We are FedUp, the team behind this COMP 491 capstone project at Koç University."
       >
-        <a
-          href={REPO_URL}
-          className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface"
-        >
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary")}>
           Source code on GitHub &rarr;
         </a>
       </PageHeader>
@@ -72,7 +71,7 @@ export default function Team() {
         <div className="flex items-center gap-3">
           <span
             aria-hidden
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-accent-soft text-accent"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-accent/35 bg-accent/12 text-accent"
           >
             <svg
               viewBox="0 0 24 24"
@@ -88,15 +87,15 @@ export default function Team() {
               <path d="M22 10v6" />
             </svg>
           </span>
-          <h2 className="section-h2 font-semibold">Project Advisors</h2>
+          <h2 className="t-h2">Project Advisors</h2>
         </div>
         <ul className="grid gap-10 sm:grid-cols-2 lg:gap-x-16">
           {advisors.map((a) => (
-            <li key={a} className="flex items-center gap-6 sm:gap-8">
+            <li key={a} className="flex min-w-0 flex-wrap items-center gap-4 sm:flex-nowrap sm:gap-8">
               <Avatar name={a} />
               <div className="space-y-1.5">
                 <span className="block text-xl font-semibold sm:text-2xl">{a}</span>
-                <span className="block text-sm text-muted sm:text-base">
+                <span className="block text-sm text-text-3 sm:text-base">
                   Computer Engineering · Koç University
                 </span>
               </div>
@@ -109,7 +108,7 @@ export default function Team() {
         <div className="flex items-center gap-3">
           <span
             aria-hidden
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-background text-mint"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-green/35 bg-green/8 text-green"
           >
             <svg
               viewBox="0 0 24 24"
@@ -126,21 +125,21 @@ export default function Team() {
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
           </span>
-          <h2 className="section-h2 font-semibold">Team Members</h2>
+          <h2 className="t-h2">Team Members</h2>
         </div>
         <div className="grid gap-10 sm:grid-cols-2 lg:gap-x-16 lg:gap-y-12">
           {team.map((m) => (
-            <div key={m.name} className="flex items-center gap-6 sm:gap-8">
+            <div key={m.name} className="flex min-w-0 flex-wrap items-center gap-4 sm:flex-nowrap sm:gap-8">
               <Avatar name={m.name} />
               <div className="min-w-0 space-y-2">
                 <h3 className="text-xl font-semibold sm:text-2xl">{m.name}</h3>
                 <a
                   href={`mailto:${m.email}`}
-                  className="inline-block text-base text-foreground/90 underline underline-offset-4 transition-colors hover:text-accent sm:text-lg"
+                  className="inline-block break-all text-base text-text/90 underline underline-offset-4 transition-colors hover:text-accent sm:text-lg"
                 >
                   {m.email}
                 </a>
-                <p className="text-sm leading-relaxed text-muted sm:text-base">{m.role}</p>
+                <p className="text-sm leading-relaxed text-text-3 sm:text-base">{m.role}</p>
               </div>
             </div>
           ))}

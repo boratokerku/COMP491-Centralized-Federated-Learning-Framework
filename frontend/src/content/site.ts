@@ -2,11 +2,11 @@ export const REPO_URL =
   "https://github.com/boratokerku/COMP491-Centralized-Federated-Learning-Framework";
 
 export const nav = [
-  { href: "/", label: "Home", hover: "var(--danger)" },
-  { href: "/demo", label: "How it works", hover: "var(--warning)" },
-  { href: "/docs", label: "Docs", hover: "var(--mint)" },
-  { href: "/results", label: "Results", hover: "var(--accent)" },
-  { href: "/team", label: "Team", hover: "var(--lilac)" },
+  { href: "/", label: "Home" },
+  { href: "/demo", label: "How it works" },
+  { href: "/docs", label: "Docs" },
+  { href: "/results", label: "Results" },
+  { href: "/team", label: "Team" },
 ];
 
 export const team = [

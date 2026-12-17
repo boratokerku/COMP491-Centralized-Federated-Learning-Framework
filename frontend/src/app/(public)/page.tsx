@@ -10,7 +10,7 @@ import results from "@/content/results.json";
 
 const features = [
   {
-    color: "#4D8BFF",
+    color: "blue",
     title: "Compatibility",
     text: "A conformance check catches clients whose feature order, units, encodings or labels differ, before they join a run.",
     icon: (
@@ -21,13 +21,13 @@ const features = [
     ),
   },
   {
-    color: "#F5B84D",
+    color: "amber",
     title: "Robustness",
     text: "Slow clients, dropouts, duplicate or stale updates, and coordinator crashes that resume from stored state instead of round zero.",
     icon: <path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6L12 3z" />,
   },
   {
-    color: "#3DD6A0",
+    color: "green",
     title: "Observability",
     text: "Event logs, latency tracking and a reproducible report at the end of every run.",
     icon: <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />,
@@ -35,20 +35,19 @@ const features = [
 ];
 
 const steps = [
-  ["01", "#FF7A9A", "Open", "The coordinator opens a round and each client downloads the current global model through the gateway."],
-  ["02", "#F5B84D", "Train", "Each client trains on its own data. The data never leaves its machine."],
-  ["03", "#4D8BFF", "Report", "Clients upload only their model updates through the gateway, which stores them."],
-  ["04", "#3DD6A0", "Combine", "The coordinator reads the stored updates and combines them into a new global model."],
+  ["01", "pink", "Open", "The coordinator opens a round and each client downloads the current global model through the gateway."],
+  ["02", "amber", "Train", "Each client trains on its own data. The data never leaves its machine."],
+  ["03", "blue", "Report", "Clients upload only their model updates through the gateway, which stores them."],
+  ["04", "green", "Combine", "The coordinator reads the stored updates and combines them into a new global model."],
 ];
 
-const focus = "focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[#8B7CFF]!";
 
-const display = "font-[family-name:var(--font-space-grotesk)]";
+const display = "font-display";
 
-// The four cards under the hero. `color` is "r,g,b" so it can be used with any opacity.
+// The four cards under the hero. `color` names a status/data colour token.
 const stats = [
   {
-    color: "61,214,160",
+    color: "green",
     label: "PRIVACY",
     number: "0",
     title: "raw records leave a client",
@@ -61,7 +60,7 @@ const stats = [
     ),
   },
   {
-    color: "139,124,255",
+    color: "violet",
     label: "STRATEGIES",
     number: "5",
     title: "aggregation strategies",
@@ -76,7 +75,7 @@ const stats = [
     ),
   },
   {
-    color: "77,139,255",
+    color: "blue",
     label: "DATA SETS",
     number: "2",
     title: "real-world data sets",
@@ -89,7 +88,7 @@ const stats = [
     ),
   },
   {
-    color: "245,184,77",
+    color: "amber",
     label: "ROBUSTNESS",
     number: "7",
     title: "failure scenarios the system survives",
@@ -103,7 +102,7 @@ const f1 = (key: string) => results.tabular[key as keyof typeof results.tabular]
 const basics = [
   {
     n: "01",
-    color: "#FF7A9A",
+    color: "pink",
     title: "Pool everything",
     text: "Every bank sends its customer records to one server. Good for training, but private data now sits in one place and crosses company lines.",
     f1: f1("centralized"),
@@ -118,7 +117,7 @@ const basics = [
   },
   {
     n: "02",
-    color: "#F5B84D",
+    color: "amber",
     title: "Train alone",
     text: "Each bank trains only on its own records. The data stays private, but every model learns from a small slice of the picture.",
     f1: f1("local_only"),
@@ -127,7 +126,7 @@ const basics = [
   },
   {
     n: "03",
-    color: "#8B7CFF",
+    color: "violet",
     title: "Train together, share nothing raw",
     text: "Each bank trains the shared model on its own machine and sends back only what the model learned. The coordinator combines those lessons into a better model.",
     f1: f1("fedavg_iid"),
@@ -169,7 +168,7 @@ const paths = [
 function SectionHeader({ label, children, h2Class = "" }: { label: string; children: ReactNode; h2Class?: string }) {
   return (
     <div className="reveal">
-      <p className="text-[13px] font-semibold tracking-[0.14em] text-[#8B7CFF] uppercase">{label}</p>
+      <p className="text-[13px] font-semibold tracking-[0.14em] text-accent uppercase">{label}</p>
       <h2 className={`${display} section-h2 mt-3 font-semibold tracking-[-0.02em] ${h2Class}`}>{children}</h2>
     </div>
   );
@@ -193,23 +192,23 @@ export default function Home() {
       <Page hero>
         <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
           <div className="hero-in min-w-0">
-            <p className={`${display} text-[22px] font-bold tracking-[0.32em] text-[#C8C8D4]`}>WE ARE</p>
+            <p className={`${display} text-[22px] font-bold tracking-[0.32em] text-text-2`}>WE ARE</p>
             <h1
-              className={`${display} mt-1 font-bold text-[#F2F2F2]`}
+              className={`${display} mt-1 font-bold text-text`}
               style={{ fontSize: "clamp(88px, 11vw, 190px)", lineHeight: 0.95, letterSpacing: "-0.045em" }}
             >
               Fed
               <span
                 className="bg-clip-text text-transparent"
-                style={{ backgroundImage: "linear-gradient(90deg, #E8D96A 0%, #B9F5A2 40%, #7FD8C4 70%, #5A9BE6 100%)" }}
+                style={{ backgroundImage: "var(--gradient-wordmark)" }}
               >
                 Up
               </span>
             </h1>
             <TypedText
-              className="mt-7 min-h-[160px] max-w-[65ch] text-[clamp(16px,1.1vw,19px)] leading-[1.6] text-[#9A9AAE]"
+              className="mt-7 min-h-[160px] max-w-[65ch] text-[clamp(16px,1.1vw,19px)] leading-[1.6] text-text-3"
               parts={[
-                { text: "Train one model together, without sharing the data. ", className: "text-[#F2F2F7]" },
+                { text: "Train one model together, without sharing the data. ", className: "text-text" },
                 {
                   text: "A cross-silo federated learning framework: a central coordinator trains PyTorch models across independently operated clients, such as banks or telecom providers, without collecting their raw data.",
                 },
@@ -218,16 +217,16 @@ export default function Home() {
             <div className="mt-9 flex flex-wrap gap-3">
               <Link
                 href="/demo"
-                className={`inline-flex min-h-12 items-center gap-3 rounded-full bg-gradient-to-r from-[#8B7CFF] to-[#4D8BFF] py-2 pr-2 pl-6 font-semibold text-white focus-visible:rounded-full! ${focus}`}
+                className={`inline-flex min-h-12 items-center gap-3 rounded-full bg-[image:var(--gradient-brand)] py-2 pr-2 pl-6 font-semibold text-white `}
               >
                 See how it works
-                <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#0B0820]">
+                <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-white text-on-accent">
                   →
                 </span>
               </Link>
               <Link
                 href="/results"
-                className={`inline-flex min-h-12 items-center rounded-full border border-white/[0.16] px-6 py-3.5 font-semibold text-[#F2F2F7] hover:bg-white/[0.06] focus-visible:rounded-full! ${focus}`}
+                className={`inline-flex min-h-12 items-center rounded-full border border-border-strong px-6 py-3.5 font-semibold text-text hover:bg-white/[0.06] `}
               >
                 View results
               </Link>
@@ -243,7 +242,7 @@ export default function Home() {
       </Page>
 
       <Page>
-        <SectionTitle outline="Overview" eyebrow="At a glance">
+        <SectionTitle eyebrow="At a glance">
           The project in four numbers.
         </SectionTitle>
         <div aria-label="Project at a glance" role="group" className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
@@ -251,21 +250,21 @@ export default function Home() {
             <div
               key={c.label}
               style={{ "--i": i + 1 } as CSSProperties}
-              className="reveal relative flex min-h-[200px] flex-col gap-2.5 overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0B0B16] p-7"
+              className="reveal relative flex min-h-[200px] flex-col gap-2.5 overflow-hidden rounded-3xl border border-border bg-surface p-7"
             >
               <div
                 aria-hidden
                 className="pointer-events-none absolute -top-[50px] -right-[50px] h-[140px] w-[140px] rounded-full"
-                style={{ backgroundImage: `radial-gradient(circle, rgba(${c.color},0.10), transparent 70%)` }}
+                style={{ backgroundImage: `radial-gradient(circle, color-mix(in srgb, var(--${c.color}) 10%, transparent), transparent 70%)` }}
               />
               <div className="relative flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-[0.14em]" style={{ color: `rgb(${c.color})` }}>
+                <span className="text-xs font-semibold tracking-[0.14em]" style={{ color: `var(--${c.color})` }}>
                   {c.label}
                 </span>
                 <span
                   aria-hidden
-                  className="grid h-9 w-9 place-items-center rounded-xl"
-                  style={{ background: `rgba(${c.color},0.14)`, color: `rgb(${c.color})` }}
+                  className="grid h-9 w-9 place-items-center rounded-2xl"
+                  style={{ background: `color-mix(in srgb, var(--${c.color}) 14%, transparent)`, color: `var(--${c.color})` }}
                 >
                   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
                     {c.icon}
@@ -274,17 +273,17 @@ export default function Home() {
               </div>
               <p
                 className={`${display} relative bg-clip-text text-[52px] leading-none font-bold tracking-[-0.04em] text-transparent`}
-                style={{ backgroundImage: `linear-gradient(180deg, #FFFFFF 30%, rgb(${c.color}) 130%)` }}
+                style={{ backgroundImage: `linear-gradient(180deg, var(--text) 30%, var(--${c.color}) 130%)` }}
               >
                 {c.number}
               </p>
-              <p className="relative text-base font-medium text-[#F2F2F7]">{c.title}</p>
+              <p className="relative text-base font-medium text-text">{c.title}</p>
               <ul className="relative mt-auto flex flex-wrap gap-1.5">
                 {c.chips.map((chip) => (
                   <li
                     key={chip}
                     className="rounded-full border px-2.5 py-1 text-xs font-medium"
-                    style={{ borderColor: `rgba(${c.color},0.35)`, background: `rgba(${c.color},0.08)`, color: `rgb(${c.color})` }}
+                    style={{ borderColor: `color-mix(in srgb, var(--${c.color}) 35%, transparent)`, background: `color-mix(in srgb, var(--${c.color}) 8%, transparent)`, color: `var(--${c.color})` }}
                   >
                     {chip}
                   </li>
@@ -306,26 +305,26 @@ export default function Home() {
                 key={c.title}
                 className={`reveal flex flex-col gap-3 rounded-3xl border p-8 ${
                   c.highlight
-                    ? "border-[rgba(139,124,255,0.45)] bg-[linear-gradient(180deg,rgba(139,124,255,0.12),rgba(139,124,255,0.02))]"
-                    : "border-white/[0.08] bg-white/[0.03]"
+                    ? "border-accent/45 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_12%,transparent),color-mix(in_srgb,var(--accent)_2%,transparent))]"
+                    : "border-border bg-surface-soft"
                 }`}
                 style={{ "--i": i + 1 } as CSSProperties}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <span className={`${display} text-sm font-semibold`} style={{ color: c.color }}>
+                    <span className={`${display} text-sm font-semibold`} style={{ color: `var(--${c.color})` }}>
                       {c.n}
                     </span>
                     {c.highlight && (
-                      <span className="rounded-full bg-[#8B7CFF] px-2.5 py-0.5 text-xs font-semibold text-[#0B0820]">
+                      <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent">
                         FedUp
                       </span>
                     )}
                   </div>
                   <span
                     aria-hidden
-                    className="grid h-10 w-10 place-items-center rounded-xl"
-                    style={{ background: `${c.color}1F`, color: c.color }}
+                    className="grid h-10 w-10 place-items-center rounded-2xl"
+                    style={{ background: `color-mix(in srgb, var(--${c.color}) 12%, transparent)`, color: `var(--${c.color})` }}
                   >
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
                       {c.icon}
@@ -333,21 +332,21 @@ export default function Home() {
                   </span>
                 </div>
                 <h3 className={`${display} text-[22px] font-semibold`}>{c.title}</h3>
-                <p className={`mb-4 text-base ${c.highlight ? "text-[#D6D6E4]" : "text-[#B4B4C8]"}`}>{c.text}</p>
-                <div className="mt-auto flex items-baseline justify-between border-t border-white/[0.08] pt-4">
-                  <span className="text-[13px] text-[#A9A9BE]">
+                <p className="mb-4 text-base text-text-2">{c.text}</p>
+                <div className="mt-auto flex items-baseline justify-between border-t border-border pt-4">
+                  <span className="text-[13px] text-text-3">
                     Bank Marketing F1 <span className="opacity-80">· {c.note}</span>
                   </span>
-                  <span className={`${display} text-xl font-semibold tabular-nums`} style={{ color: c.color }}>
+                  <span className={`${display} text-xl font-semibold tabular-nums`} style={{ color: `var(--${c.color})` }}>
                     {c.f1}
                   </span>
                 </div>
               </article>
             ))}
           </div>
-          <p className="mt-6 text-[15px] text-[#A9A9BE]">
+          <p className="mt-6 text-[15px] text-text-3">
             Scores: F1 on the Bank Marketing test set, IID clients. Details on the{" "}
-            <Link href="/results" className={`rounded text-[#B9B0FF] hover:text-white ${focus}`}>
+            <Link href="/results" className={`rounded text-link hover:text-text`}>
               Results page →
             </Link>
           </p>
@@ -361,20 +360,20 @@ export default function Home() {
             {features.map((f, i) => (
               <div
                 key={f.title}
-                className="reveal rounded-3xl border border-white/[0.08] bg-[#0B0B16] p-8"
+                className="reveal rounded-3xl border border-border bg-surface p-8"
                 style={{ "--i": i + 1 } as CSSProperties}
               >
                 <span
                   aria-hidden
                   className="grid h-12 w-12 place-items-center rounded-[14px]"
-                  style={{ background: `${f.color}26`, color: f.color }}
+                  style={{ background: `color-mix(in srgb, var(--${f.color}) 15%, transparent)`, color: `var(--${f.color})` }}
                 >
                   <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                     {f.icon}
                   </svg>
                 </span>
                 <h3 className={`${display} mt-5 text-[22px] font-semibold`}>{f.title}</h3>
-                <p className="mt-2.5 text-[#B4B4C8]">{f.text}</p>
+                <p className="mt-2.5 text-text-2">{f.text}</p>
               </div>
             ))}
           </div>
@@ -383,8 +382,8 @@ export default function Home() {
 
       <Page>
         <div
-          className="rounded-[32px] border border-white/[0.08] p-6 sm:p-14"
-          style={{ background: "radial-gradient(120% 140% at 100% 0%, rgba(77,139,255,0.10), #0B0B16 55%)" }}
+          className="rounded-[32px] border border-border p-6 sm:p-14"
+          style={{ background: "radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--blue) 10%, transparent), var(--surface) 55%)" }}
         >
           <SectionHeader label="How a round works">
             Four steps, repeated every round.
@@ -396,17 +395,17 @@ export default function Home() {
               <li
                 key={n}
                 className="reveal border-t-2 pt-5"
-                style={{ borderColor: color, "--i": i + 1 } as CSSProperties}
+                style={{ borderColor: `var(--${color})`, "--i": i + 1 } as CSSProperties}
               >
-                <span className={`${display} text-sm font-semibold`} style={{ color }}>
+                <span className={`${display} text-sm font-semibold`} style={{ color: `var(--${color})` }}>
                   {n}
                 </span>
                 <h3 className={`${display} mt-1.5 text-[22px] font-semibold`}>{title}</h3>
-                <p className="mt-2 text-[15px] text-[#B4B4C8]">{text}</p>
+                <p className="mt-2 text-[15px] text-text-2">{text}</p>
               </li>
             ))}
           </ol>
-          <p className="mt-10 text-[15px] text-[#A9A9BE]">
+          <p className="mt-10 text-[15px] text-text-3">
             Two data sets are covered: tabular (Bank Marketing) and text (SMS Spam), in a local simulation mode and in
             a distributed mode over HTTPS.
           </p>
@@ -421,17 +420,17 @@ export default function Home() {
               <Link
                 key={x.href}
                 href={x.href}
-                className={`reveal group block rounded-3xl border border-white/[0.08] bg-[#0B0B16] p-7 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[rgba(139,124,255,0.5)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:rounded-3xl! ${focus}`}
+                className={`reveal group block rounded-3xl border border-border bg-surface p-7 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-accent/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0 `}
                 style={{ "--i": i + 1 } as CSSProperties}
               >
-                <p className="text-[13px] text-[#A9A9BE]">{x.line}</p>
+                <p className="text-[13px] text-text-3">{x.line}</p>
                 <h3 className={`${display} mt-2 text-[22px] font-semibold`}>
                   {x.title}{" "}
                   <span aria-hidden className="inline-block transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0">
                     →
                   </span>
                 </h3>
-                <p className="mt-2 text-[15px] text-[#B4B4C8]">{x.text}</p>
+                <p className="mt-2 text-[15px] text-text-2">{x.text}</p>
               </Link>
             ))}
           </div>
@@ -442,7 +441,7 @@ export default function Home() {
         <div className="flex flex-wrap gap-12">
           <div className="min-w-0 flex-[1_1_300px] lg:sticky lg:top-[120px] lg:self-start">
             <SectionHeader label="Progress log">What we built, week by week</SectionHeader>
-            <p className="reveal mt-4 text-base text-[#A9A9BE]" style={{ "--i": 1 } as CSSProperties}>
+            <p className="reveal mt-4 text-base text-text-3" style={{ "--i": 1 } as CSSProperties}>
               Open a week to see what changed.
             </p>
           </div>
