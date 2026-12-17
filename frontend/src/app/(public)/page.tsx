@@ -3,8 +3,9 @@ import { SectionTitle } from "@/components/section-title";
 import type { CSSProperties } from "react";
 import { ProgressTimeline } from "@/components/progress-timeline";
 import { TypedText } from "@/components/typed-text";
-import { ButtonLink, Card, GitHubIcon } from "@/components/ui";
-import { REPO_URL, updates } from "@/content/site";
+import Link from "next/link";
+import { Card } from "@/components/ui";
+import { updates } from "@/content/site";
 
 const features = [
   {
@@ -31,78 +32,167 @@ const steps = [
   ["4", "Combine", "var(--mint)", "The coordinator reads the stored updates and averages them into a new global model."],
 ];
 
-const RING = "SCROLL TO EXPLORE · SCROLL TO EXPLORE · ";
+const focus = "focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-[#8B7CFF]!";
+
+const display = "font-[family-name:var(--font-space-grotesk)]";
+
+// The four cards under the hero. `color` is "r,g,b" so it can be used with any opacity.
+const stats = [
+  {
+    color: "61,214,160",
+    label: "PRIVACY",
+    number: "0",
+    title: "raw records leave a client",
+    chips: ["Only model updates travel"],
+    icon: (
+      <>
+        <rect x="4" y="11" width="16" height="10" rx="2" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </>
+    ),
+  },
+  {
+    color: "139,124,255",
+    label: "STRATEGIES",
+    number: "5",
+    title: "aggregation strategies",
+    chips: ["FedAvg", "FedProx", "FedAdam", "FedNova", "FedMedian"],
+    icon: (
+      <>
+        <circle cx="12" cy="5" r="2.2" />
+        <circle cx="5" cy="19" r="2.2" />
+        <circle cx="19" cy="19" r="2.2" />
+        <path d="M12 7.2v4.3M12 11.5l-5.6 5.6M12 11.5l5.6 5.6" />
+      </>
+    ),
+  },
+  {
+    color: "77,139,255",
+    label: "DATA SETS",
+    number: "2",
+    title: "real-world data sets",
+    chips: ["Bank Marketing · tabular", "SMS Spam · text"],
+    icon: (
+      <>
+        <ellipse cx="12" cy="5.5" rx="7" ry="2.8" />
+        <path d="M5 5.5v13c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-13M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" />
+      </>
+    ),
+  },
+  {
+    color: "245,184,77",
+    label: "ROBUSTNESS",
+    number: "7",
+    title: "failure scenarios the system survives",
+    chips: ["Dropout", "Crash", "Late update", "+4 more"],
+    icon: <path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6L12 3z" />,
+  },
+];
 
 export default function Home() {
   return (
     <>
-      {/* The landing screen: fills the window below the menu. "Enter" scrolls into the site. */}
-      <section className="relative isolate -mt-12 grid min-h-[calc(100svh-3.5rem)] items-center gap-8 pt-10 pb-28 lg:grid-cols-[1.05fr_1fr] lg:gap-4 lg:pt-0">
-        <div aria-hidden className="hero-glow" />
-
-        <div className="hero-in space-y-7">
-          <p className="text-xs font-medium uppercase tracking-[0.3em] text-accent">
-            COMP 491 capstone · Koç University
-          </p>
-          <h1>
-            <span className="block text-lg font-medium uppercase tracking-[0.4em] text-foreground/80 sm:text-2xl">
-              We are
-            </span>
-            <span className="hero-title mt-1 block">
-              Fed<span className="hero-title-up">Up</span>
-            </span>
-          </h1>
-          <TypedText
-            className="max-w-xl text-lg text-muted sm:text-xl"
-            parts={[
-              { text: "Train one model together, without sharing the data. ", className: "text-foreground" },
-              {
-                text: "A cross-silo federated learning framework: a central coordinator trains PyTorch models across independently operated clients, such as banks or telecom providers, without collecting their raw data.",
-              },
-            ]}
-          />
-          <div className="flex flex-wrap items-center gap-4">
-            <a href="#explore" className="enter-pill">
-              Enter the site
-              <span aria-hidden className="enter-pill-knob">
-                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M3 8h10M9 4l4 4-4 4" />
-                </svg>
+      <div className="w-full">
+        {/* The landing screen: text on the left, the animation on the right. */}
+        <section className="grid items-center gap-12 pt-16 pb-20 sm:pt-24 lg:grid-cols-[1.1fr_1fr]">
+          <div className="hero-in min-w-0">
+            <p className={`${display} text-[22px] font-bold tracking-[0.32em] text-[#C8C8D4]`}>WE ARE</p>
+            <h1
+              className={`${display} mt-1 font-bold text-[#F2F2F2]`}
+              style={{ fontSize: "clamp(88px, 11vw, 190px)", lineHeight: 0.95, letterSpacing: "-0.045em" }}
+            >
+              Fed
+              <span
+                className="bg-clip-text text-transparent"
+                style={{ backgroundImage: "linear-gradient(90deg, #E8D96A 0%, #B9F5A2 40%, #7FD8C4 70%, #5A9BE6 100%)" }}
+              >
+                Up
               </span>
-            </a>
-            <ButtonLink href="/demo" variant="secondary">
-              See how it works
-            </ButtonLink>
-          </div>
-        </div>
-
-        <div className="hero-in hero-in-late">
-          <HeroNetwork />
-        </div>
-
-        <div className="absolute inset-x-0 bottom-6 flex items-center justify-between text-sm text-muted">
-          <a href={REPO_URL} className="inline-flex items-center gap-2 transition-colors hover:text-foreground">
-            <GitHubIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Source code</span>
-          </a>
-          <a href="#explore" aria-label="Scroll to explore" className="scroll-ring">
-            <span aria-hidden className="scroll-ring-text">
-              {[...RING].map((ch, i) => (
-                <span key={i} style={{ transform: `rotate(${(i * 360) / RING.length}deg)` }}>
-                  {ch}
+            </h1>
+            <TypedText
+              className="mt-7 min-h-[160px] max-w-[65ch] text-[clamp(16px,1.1vw,19px)] leading-[1.6] text-[#9A9AAE]"
+              parts={[
+                { text: "Train one model together, without sharing the data. ", className: "text-[#F2F2F7]" },
+                {
+                  text: "A cross-silo federated learning framework: a central coordinator trains PyTorch models across independently operated clients, such as banks or telecom providers, without collecting their raw data.",
+                },
+              ]}
+            />
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link
+                href="/demo"
+                className={`inline-flex min-h-12 items-center gap-3 rounded-full bg-gradient-to-r from-[#8B7CFF] to-[#4D8BFF] py-2 pr-2 pl-6 font-semibold text-white focus-visible:rounded-full! ${focus}`}
+              >
+                See how it works
+                <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#0B0820]">
+                  →
                 </span>
-              ))}
-            </span>
-            <svg viewBox="0 0 16 16" aria-hidden className="absolute h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-              <path d="M8 3v10M4 9l4 4 4-4" />
-            </svg>
-          </a>
-          <span className="hidden sm:inline">Bank Marketing · SMS Spam</span>
-          <span className="sm:hidden" />
-        </div>
-      </section>
+              </Link>
+              <Link
+                href="/results"
+                className={`inline-flex min-h-12 items-center rounded-full border border-white/[0.16] px-6 py-3.5 font-semibold text-[#F2F2F7] hover:bg-white/[0.06] focus-visible:rounded-full! ${focus}`}
+              >
+                View results
+              </Link>
+            </div>
+          </div>
 
-      <div id="explore" className="scroll-mt-16 space-y-28 pt-8 pb-8">
+          <div className="hero-in hero-in-late min-w-0">
+            <div className="mx-auto w-full max-w-[min(720px,45vw)] max-lg:max-w-[560px]">
+              <HeroNetwork />
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Project at a glance" className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+          {stats.map((c) => (
+            <div
+              key={c.label}
+              className="relative flex min-h-[200px] flex-col gap-2.5 overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0B0B16] p-7"
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -top-[50px] -right-[50px] h-[140px] w-[140px] rounded-full"
+                style={{ backgroundImage: `radial-gradient(circle, rgba(${c.color},0.10), transparent 70%)` }}
+              />
+              <div className="relative flex items-center justify-between">
+                <span className="text-xs font-semibold tracking-[0.14em]" style={{ color: `rgb(${c.color})` }}>
+                  {c.label}
+                </span>
+                <span
+                  aria-hidden
+                  className="grid h-9 w-9 place-items-center rounded-xl"
+                  style={{ background: `rgba(${c.color},0.14)`, color: `rgb(${c.color})` }}
+                >
+                  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    {c.icon}
+                  </svg>
+                </span>
+              </div>
+              <p
+                className={`${display} relative bg-clip-text text-[52px] leading-none font-bold tracking-[-0.04em] text-transparent`}
+                style={{ backgroundImage: `linear-gradient(180deg, #FFFFFF 30%, rgb(${c.color}) 130%)` }}
+              >
+                {c.number}
+              </p>
+              <p className="relative text-base font-medium text-[#F2F2F7]">{c.title}</p>
+              <ul className="relative mt-auto flex flex-wrap gap-1.5">
+                {c.chips.map((chip) => (
+                  <li
+                    key={chip}
+                    className="rounded-full border px-2.5 py-1 text-xs font-medium"
+                    style={{ borderColor: `rgba(${c.color},0.35)`, background: `rgba(${c.color},0.08)`, color: `rgb(${c.color})` }}
+                  >
+                    {chip}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      </div>
+
+      <div id="explore" className="scroll-mt-16 space-y-28 pt-28 pb-8">
         <section className="space-y-8">
           <SectionTitle outline="About" eyebrow="What this project adds">
             Research code simulates federated learning on one machine. A real deployment needs more.

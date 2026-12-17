@@ -47,15 +47,21 @@ html {
 
 /* The page width: wide screens are used in full, with a cap so lines stay readable. */
 .wrap {
+  width: 100%;
   margin-inline: auto;
-  max-width: 1920px;
-  padding-inline: 1.25rem;
+  max-width: 1680px;
+  padding-inline: clamp(24px, 5vw, 96px);
 }
 
-@media (min-width: 64rem) {
-  .wrap {
-    padding-inline: 2rem;
-  }
+/* Fluid type for the public pages: it grows a little with the screen. */
+.body-fluid {
+  font-size: clamp(16px, 1.1vw, 19px);
+  line-height: 1.6;
+}
+
+.section-h2 {
+  font-size: clamp(32px, 3vw, 56px);
+  line-height: 1.1;
 }
 
 body {

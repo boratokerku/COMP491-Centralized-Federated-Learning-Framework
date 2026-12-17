@@ -109,11 +109,11 @@ export default function Results() {
         return (
           <section key={d.key} className="space-y-4">
             <div className="space-y-1">
-              <h2 className="text-lg font-semibold">{d.title}</h2>
-              <p className="text-sm text-muted">{d.about}</p>
+              <h2 className="section-h2 font-semibold">{d.title}</h2>
+              <p className="body-fluid max-w-[65ch] text-muted">{d.about}</p>
             </div>
 
-            <ul className="max-w-4xl list-disc space-y-1 pl-5 text-sm text-muted">
+            <ul className="body-fluid max-w-[65ch] list-disc space-y-1 pl-5 text-muted">
               {d.findings.map((f) => (
                 <li key={f}>{f}</li>
               ))}
@@ -175,7 +175,7 @@ export default function Results() {
       </Card>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Poster and demo video</h2>
+        <h2 className="section-h2 font-semibold">Poster and demo video</h2>
         <p className="text-sm text-muted">They will be published here when they are ready.</p>
       </section>
     </div>
@@ -218,13 +218,13 @@ function Robustness() {
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">One malicious client</h2>
-        <p className="max-w-4xl text-sm text-muted">
+        <h2 className="section-h2 font-semibold">One malicious client</h2>
+        <p className="body-fluid max-w-[65ch] text-muted">
           One of the four clients (client_3) attacks the training. “Label flip” trains on flipped labels. “Sign flip”
           uploads its update with the sign reversed, ×1 or ×5 as large. Numbers are F1 on the held-out test set.
         </p>
       </div>
-      <ul className="max-w-4xl list-disc space-y-1 pl-5 text-sm text-muted">
+      <ul className="body-fluid max-w-[65ch] list-disc space-y-1 pl-5 text-muted">
         <li>
           With IID clients, FedMedian is the only method that holds up against a strong attack. On SMS Spam it keeps
           0.860 F1 under sign flip ×5 while FedAvg falls to 0.022. On Bank Marketing it keeps 0.503.
@@ -270,8 +270,8 @@ function PrivacyResults() {
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">With the privacy modes on</h2>
-        <p className="max-w-4xl text-sm text-muted">
+        <h2 className="section-h2 font-semibold">With the privacy modes on</h2>
+        <p className="body-fluid max-w-[65ch] text-muted">
           The same methods with clipping, noise and secure aggregation (SecAgg+) switched on, next to the runs without
           them. The noise does not come with a formal privacy guarantee.
         </p>

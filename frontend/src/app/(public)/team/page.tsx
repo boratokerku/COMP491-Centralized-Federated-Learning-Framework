@@ -88,7 +88,7 @@ export default function Team() {
               <path d="M22 10v6" />
             </svg>
           </span>
-          <h2 className="text-2xl font-semibold sm:text-3xl">Project Advisors</h2>
+          <h2 className="section-h2 font-semibold">Project Advisors</h2>
         </div>
         <ul className="grid gap-10 sm:grid-cols-2 lg:gap-x-16">
           {advisors.map((a) => (
@@ -126,7 +126,7 @@ export default function Team() {
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
           </span>
-          <h2 className="text-2xl font-semibold sm:text-3xl">Team Members</h2>
+          <h2 className="section-h2 font-semibold">Team Members</h2>
         </div>
         <div className="grid gap-10 sm:grid-cols-2 lg:gap-x-16 lg:gap-y-12">
           {team.map((m) => (

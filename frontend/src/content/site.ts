@@ -4,7 +4,7 @@ export const REPO_URL =
 export const nav = [
   { href: "/", label: "Home", hover: "var(--danger)" },
   { href: "/demo", label: "How it works", hover: "var(--warning)" },
-  { href: "/docs", label: "Documentation", hover: "var(--mint)" },
+  { href: "/docs", label: "Docs", hover: "var(--mint)" },
   { href: "/results", label: "Results", hover: "var(--accent)" },
   { href: "/team", label: "Team", hover: "var(--lilac)" },
 ];

@@ -108,7 +108,7 @@ export default function Docs() {
         title="Documentation"
         description="The documents live in the GitHub repository. Each card below links to the ones you need."
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {docs.map((d) => (
           <Card key={d.title} className="flex flex-col">
             <h2 className="font-semibold">{d.title}</h2>
@@ -128,8 +128,8 @@ export default function Docs() {
 
       <section className="space-y-4">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Security and privacy</h2>
-          <p className="max-w-4xl text-sm text-muted">What protects a training run, and where that protection ends.</p>
+          <h2 className="section-h2 font-semibold">Security and privacy</h2>
+          <p className="body-fluid max-w-[65ch] text-muted">What protects a training run, and where that protection ends.</p>
         </div>
 
         <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Always on</h3>

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Part = { text: string; className?: string };
 
 const START_MS = 700;
-const CHAR_MS = 17;
+const CHAR_MS = 21;
 const PAUSE_MS: Record<string, number> = { ".": 260, ",": 120, ":": 160 };
 const FRESH = 6; // the newest letters fade in rather than pop
 

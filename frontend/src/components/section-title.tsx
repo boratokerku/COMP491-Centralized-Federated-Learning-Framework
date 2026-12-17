@@ -19,7 +19,7 @@ export function SectionTitle({
         {outline}
       </span>
       <p className="text-xs font-medium uppercase tracking-[0.25em] text-muted">{eyebrow}</p>
-      <h2 className="mt-3 max-w-2xl text-3xl font-semibold sm:text-4xl">{children}</h2>
+      <h2 className="section-h2 mt-3 max-w-[22ch] font-semibold">{children}</h2>
     </div>
   );
 }
