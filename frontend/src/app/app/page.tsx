@@ -26,7 +26,7 @@ const areas = [
   ["/app/logs", "Event log", "Everything that happened, filterable."],
   ["/app/clients", "Clients", "Who is registered and whether they are compatible."],
   ["/app/reports", "Reports", "The report and plots written at the end of a run."],
-  ["/app/compare", "Compare", "FedAvg against FedProx, with and without security, side by side."],
+  ["/app/compare", "Compare", "Aggregation strategies (FedAvg, FedProx, FedAdam, FedNova, FedMedian), with and without security, side by side."],
   ["/app/demo", "Demo control", "Start the server, the sites and a run in one click."],
 ] as const;
 

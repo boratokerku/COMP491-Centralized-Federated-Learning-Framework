@@ -5,7 +5,7 @@ import { LineChart, type Series } from "@/components/line-chart";
 import { Badge, Card, Cell, Empty, PageHeader, Row, Section, Table } from "@/components/ui";
 import results from "@/content/results.json";
 import { requireUser } from "@/lib/auth/guard";
-import { fmtBytes, fmtNumber, fmtTime, shortId } from "@/lib/format";
+import { fmtBytes, fmtNumber, fmtTime, formatStrategy, shortId } from "@/lib/format";
 import {
   type CompareRun,
   compareCandidates,
@@ -17,7 +17,7 @@ import {
 
 export const metadata: Metadata = { title: "Compare" };
 
-const MAX_RUNS = 6;
+const MAX_RUNS = 10;
 const METRICS: { name: string; label: string; baseline?: string; lowerIsBetter?: boolean }[] = [
   { name: "global_f1", label: "F1", baseline: "f1" },
   { name: "global_roc_auc", label: "ROC-AUC", baseline: "roc_auc" },
@@ -29,10 +29,10 @@ const METRICS: { name: string; label: string; baseline?: string; lowerIsBetter?:
 type Baselines = Record<string, Record<string, Record<string, [number, number]>>>;
 const BASELINES = results as unknown as Baselines;
 
-const strategyLabel = (r: CompareRun) => (r.strategy === "fedprox" ? `FedProx (μ = ${r.mu})` : "FedAvg");
+const strategyLabel = (r: CompareRun) => formatStrategy(r.strategy, r);
 const securityLabel = (r: CompareRun) => (r.secure ? "with security" : "without security");
 const runLabel = (r: CompareRun) => `${strategyLabel(r)} · ${securityLabel(r)} · ${shortId(r.run_id)}`;
-const comboKey = (r: CompareRun) => `${r.task_name}|${r.strategy}|${r.mu ?? ""}|${r.secure}`;
+const comboKey = (r: CompareRun) => `${r.task_name}|${r.strategy}|${r.mu ?? ""}|${r.server_lr ?? ""}|${r.secure}`;
 
 /** Without a selection: the newest finished run of each strategy/security combination of the
  * task of the newest finished run (what "Run comparison set" in Demo control produces). */
@@ -46,7 +46,7 @@ function defaultSelection(candidates: CompareRun[]): string[] {
     seen.add(comboKey(r));
     picked.push(r.run_id);
   }
-  return picked.slice(0, 4);
+  return picked.slice(0, 6);
 }
 
 function pct(from: number | null, to: number | null): string {
@@ -139,11 +139,11 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
     points: uploads.filter((u) => u.run_id === r.run_id).map((u) => ({ x: u.round_id, y: u.value })),
   }));
 
-  // Security effect: same task and strategy (and mu), one run with security and one without.
+  // Security effect: same task and strategy (and mu, server_lr), one run with security and one without.
   const pairs: { off: CompareRun; on: CompareRun }[] = [];
   const groups = new Map<string, { off?: CompareRun; on?: CompareRun }>();
   for (const r of runs) {
-    const key = `${r.task_name}|${r.strategy}|${r.mu ?? ""}`;
+    const key = `${r.task_name}|${r.strategy}|${r.mu ?? ""}|${r.server_lr ?? ""}`;
     const g = groups.get(key) ?? {};
     if (r.secure) g.on = r;
     else g.off = r;
@@ -158,7 +158,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
     <div className="space-y-8">
       <PageHeader
         title="Compare"
-        description="FedAvg against FedProx, with and without the security extension, against the centralized and local-only baselines. Every number is measured on the server's held-out test set."
+        description="Aggregation strategies (FedAvg, FedProx, FedAdam, FedNova, FedMedian), with and without the security extension, against the centralized and local-only baselines. Every number is measured on the server's held-out test set."
       />
 
       <details className="rounded-xl border border-border bg-surface p-4" open={runs.length === 0}>

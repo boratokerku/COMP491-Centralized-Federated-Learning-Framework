@@ -37,6 +37,17 @@ export const advisors = ["Prof. Mehmet Emre Gürsoy", "Prof. Barış Akgün"];
 // Weekly progress notes, newest first. Add one entry per week until the end of the semester.
 export const updates: { week: string; date: string; items: string[] }[] = [
   {
+    week: "Week 9",
+    date: "2026-12-15",
+    items: [
+      "New aggregation strategies: FedAdam, FedNova and FedMedian, compared with FedAvg and FedProx on both datasets, with and without label skew.",
+      "Poisoning experiment: label-flip and sign-flip malicious clients. FedMedian is the only method that holds up against a strong attack with IID clients.",
+      "Privacy comparison across strategies with clipping, noise and SecAgg+; FedMedian is refused when the privacy extension is on.",
+      "Score tuning with logit adjustment replaces class weights; the comparison results were regenerated.",
+      "Multi-VM cloud demo runbook and distributed demo configurations; the demo control panel lists every strategy.",
+    ],
+  },
+  {
     week: "Week 8",
     date: "2026-12-04",
     items: [

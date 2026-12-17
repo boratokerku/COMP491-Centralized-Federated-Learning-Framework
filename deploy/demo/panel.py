@@ -37,6 +37,14 @@ DEMO_DIR = Path(os.environ.get("CFL_DEMO_DIR", Path.home() / "cfl-demo"))
 CA_FILE = DEMO_DIR / "root.crt"
 COMPOSE = ["docker", "compose", "-f", str(REPO / "deploy" / "docker-compose.yml")]
 PORT = int(os.environ.get("CFL_PANEL_PORT", "8765"))
+STRATEGY_ORDER = ["fedavg", "fedprox", "fedadam", "fednova", "fedmedian"]
+STRATEGY_NAMES = {
+    "fedavg": "FedAvg",
+    "fedprox": "FedProx",
+    "fedadam": "FedAdam",
+    "fednova": "FedNova",
+    "fedmedian": "FedMedian",
+}
 
 # task name -> (TaskSpec, partition folder, site id prefix)
 TASKS = {
@@ -75,7 +83,7 @@ WEB_URL = _url("CFL_WEB_DOMAIN", "localhost")
 
 
 def demo_configs() -> dict[str, dict]:
-    """backend/configs/demo_*.yaml, ordered by task, then FedAvg / FedProx, then security."""
+    """backend/configs/demo_*.yaml, ordered by task, then strategy, then security."""
     rows = []
     for path in (REPO / "backend" / "configs").glob("demo_*.yaml"):
         data = yaml.safe_load(path.read_text())
@@ -88,12 +96,20 @@ def demo_configs() -> dict[str, dict]:
                 "num_clients": data["task"]["num_clients"],
                 "strategy": data["strategy"]["name"],
                 "mu": data["strategy"].get("mu"),
+                "server_lr": data["strategy"].get("server_lr"),
                 "secure": bool(privacy.get("enabled")),
                 "secagg": bool(privacy.get("secagg_enabled")),
                 "rounds": data["rounds"],
             }
         )
-    rows.sort(key=lambda c: (c["task"], c["strategy"] != "fedavg", c["secure"], c["name"]))
+    rows.sort(
+        key=lambda c: (
+            c["task"],
+            STRATEGY_ORDER.index(c["strategy"]) if c["strategy"] in STRATEGY_ORDER else len(STRATEGY_ORDER),
+            c["secure"],
+            c["name"],
+        )
+    )
     return {c["name"]: c for c in rows}
 
 
@@ -378,7 +394,7 @@ def wait_run_finished(run_id: str, timeout_s: float = 3 * 3600) -> str:
 
 
 def comparison_configs(task: str) -> list[dict]:
-    """The four demo configs of a dataset: FedAvg / FedProx, each without and with security."""
+    """The demo configs of a dataset: every strategy, each without and with security."""
     configs = [c for c in demo_configs().values() if c["task"] == task]
     if not configs:
         raise HTTPException(404, f"no demo configs for {task}")
@@ -436,6 +452,7 @@ select json_build_object(
           'model_version', model_version, 'failure_reason', failure_reason,
           'num_rounds', config->'rounds'->>'num_rounds', 'task', config->'task'->>'name',
           'strategy', strategy, 'mu', config->'strategy'->'mu',
+          'server_lr', config->'strategy'->'server_lr',
           'secure', coalesce((config->'privacy'->>'enabled')::boolean, false))
           from latest),
   'rounds', (select coalesce(json_agg(x order by x.round_id), '[]'::json) from (
@@ -576,7 +593,7 @@ def compare(task: str) -> dict:
     for index, config in enumerate(configs, start=1):
         label = (
             f"Run {index}/{len(configs)}: "
-            f"{'FedProx' if config['strategy'] == 'fedprox' else 'FedAvg'}, "
+            f"{STRATEGY_NAMES.get(config['strategy'], config['strategy'])}, "
             f"security {'on' if config['secure'] else 'off'}"
         )
         steps.append((label, lambda c=config: run_comparison_entry(c)))

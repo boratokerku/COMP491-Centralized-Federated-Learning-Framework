@@ -9,6 +9,27 @@ export function fmtNumber(value: number | null | undefined, digits = 3): string 
   return Number.isInteger(value) ? value.toLocaleString("en-US") : value.toFixed(digits);
 }
 
+/** "FedAvg", "FedProx (μ = 0.01)", "FedAdam (η = 0.03)", "FedNova", "FedMedian". */
+export function formatStrategy(
+  strategy: string,
+  params?: { mu?: number | null; server_lr?: number | null },
+): string {
+  switch (strategy) {
+    case "fedavg":
+      return "FedAvg";
+    case "fedprox":
+      return params?.mu != null ? `FedProx (μ = ${params.mu})` : "FedProx";
+    case "fedadam":
+      return params?.server_lr != null ? `FedAdam (η = ${params.server_lr})` : "FedAdam";
+    case "fednova":
+      return "FedNova";
+    case "fedmedian":
+      return "FedMedian";
+    default:
+      return strategy;
+  }
+}
+
 export function fmtBytes(value: number | null | undefined): string {
   if (value === null || value === undefined) return "-";
   if (value < 1024) return `${value} B`;

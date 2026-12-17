@@ -44,6 +44,26 @@ const docs = [
       { label: "Database schema", href: blob("planning/db-schema.md") },
     ],
   },
+  {
+    title: "Testing and robustness",
+    text: "Tests that inject failures into the real client and coordinator code, check that incompatible clients are rejected, and test poisoned updates.",
+    links: [
+      { label: "Fault-injection tests", href: blob("backend/tests/test_fault_injection.py") },
+      { label: "Independent client tests", href: blob("backend/tests/test_independent_client.py") },
+      { label: "Bank spec tests", href: blob("backend/tests/test_tabular_spec.py") },
+      { label: "SMS spec tests", href: blob("backend/tests/test_text_spec.py") },
+      { label: "Poisoning resilience tests", href: blob("backend/tests/test_poisoning_resilience.py") },
+    ],
+  },
+  {
+    title: "Experiments and reports",
+    text: "The FedAvg and FedProx comparison results, and the end-of-run report (summary, Markdown, CSV and plots) that the framework writes for each run.",
+    links: [
+      { label: "Experiment notes", href: blob("planning/data.md") },
+      { label: "Result files", href: `${REPO_URL}/tree/main/results` },
+      { label: "Report generator", href: `${REPO_URL}/tree/main/backend/src/cfl/reporting` },
+    ],
+  },
 ];
 
 const alwaysOn = [
@@ -72,6 +92,7 @@ const limits = [
   "Without secure aggregation, the server can see each client\u2019s clipped and noisy update.",
   "Client public keys used by secure aggregation are not signed. The protection assumes that the server passes them on unchanged.",
   "With secure aggregation, the server cannot sanity-check updates one by one. It checks the combined model, and a masked update that fails validation fails the whole round.",
+  "FedMedian needs each client’s own update, so it cannot be combined with the privacy extension or secure aggregation. FedAdam and FedNova work with it.",
 ];
 
 const securityLinks = [

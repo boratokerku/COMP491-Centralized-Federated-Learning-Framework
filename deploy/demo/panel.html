@@ -134,6 +134,13 @@
 </main>
 
 <script>
+const STRATEGY_NAMES = { fedavg: "FedAvg", fedprox: "FedProx", fedadam: "FedAdam", fednova: "FedNova", fedmedian: "FedMedian" };
+function strategyName(c) {
+  const name = STRATEGY_NAMES[c.strategy] || c.strategy;
+  if (c.strategy === "fedprox" && c.mu != null) return `${name} (μ=${c.mu})`;
+  if (c.strategy === "fedadam" && c.server_lr != null) return `${name} (η=${c.server_lr})`;
+  return name;
+}
 const $ = (id) => document.getElementById(id);
 let info = null, status = null, after = 0, logFilter = "hepsi";
 const logLines = [];
@@ -163,7 +170,7 @@ async function loadInfo() {
   for (const c of info.configs) {
     const o = document.createElement("option");
     o.value = c.name;
-    const strategy = c.strategy === "fedprox" ? `FedProx (μ=${c.mu})` : "FedAvg";
+    const strategy = strategyName(c);
     o.textContent = `${c.task === "text" ? "Text (SMS)" : "Tabular (banka)"} · ${strategy} · ${c.secure ? "güvenlik açık (DP + SecAgg+)" : "güvenlik kapalı"} · ${c.rounds.num_rounds} round`;
     sel.appendChild(o);
   }
@@ -305,7 +312,7 @@ $("up").onclick = () => post("/api/server/up");
 $("build").onclick = () => { if (confirm("Image'lar yeniden build edilsin mi? Birkaç dakika sürebilir.")) post("/api/server/build"); };
 $("compareset").onclick = () => {
   const c = config();
-  if (confirm(`${c.task} için tüm config'ler sırayla çalıştırılsın mı (FedAvg / FedProx, güvenlik kapalı / açık)? Adil kıyas için bankaları kapatma.`)) post(`/api/compare/${c.task}`);
+  if (confirm(`${c.task} için tüm config'ler sırayla çalıştırılsın mı (tüm stratejiler, güvenlik kapalı / açık)? Adil kıyas için bankaları kapatma.`)) post(`/api/compare/${c.task}`);
 };
 $("newrun").onclick = () => post(`/api/run/${config().name}`);
 $("report").onclick = () => post(`/api/report/${status.db.run.run_id}`);
