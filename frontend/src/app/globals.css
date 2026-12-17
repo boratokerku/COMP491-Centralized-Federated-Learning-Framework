@@ -727,3 +727,16 @@ nav[data-pill] a[aria-current="page"].border-accent {
   }
 
 }
+
+/* Entrance: only when scripts and motion are allowed. Without the class everything is visible. */
+.reveal-anim [data-reveal-section]:not([data-seen]) .reveal {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+.reveal-anim [data-reveal-section] .reveal {
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease;
+  transition-delay: calc(var(--i, 0) * 90ms);
+}

@@ -14,7 +14,7 @@ export function SectionTitle({
   children: ReactNode;
 }) {
   return (
-    <div className="relative isolate pt-10">
+    <div className="reveal relative isolate pt-10">
       <span aria-hidden className="outline-word" style={from === "left" ? { left: 0, right: "auto" } : undefined}>
         {outline}
       </span>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 const TONES: Record<string, string> = {
   green: "bg-green-950 text-green-300",
@@ -63,11 +63,17 @@ export function PageHeader({
 export function Card({
   children,
   className = "",
+  style,
 }: {
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
-  return <div className={`rounded-xl border border-border bg-surface p-5 ${className}`}>{children}</div>;
+  return (
+    <div className={`rounded-xl border border-border bg-surface p-5 ${className}`} style={style}>
+      {children}
+    </div>
+  );
 }
 
 /** One number or word with a label: for the row of facts at the top of a page. */
