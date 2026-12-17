@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formatStrategy } from "@/lib/format";
 import {
   Badge,
   Cell,
@@ -20,6 +21,7 @@ type DemoConfig = {
   num_clients: number;
   strategy: string;
   mu: number | null;
+  server_lr?: number | null;
   secure: boolean;
   secagg: boolean;
   rounds: {
@@ -54,6 +56,7 @@ type Status = {
       num_rounds: string;
       strategy: string;
       mu: number | null;
+      server_lr?: number | null;
       secure: boolean;
     } | null;
     rounds?: {
@@ -133,8 +136,9 @@ const TASK_LABEL: Record<string, string> = {
 function strategyLabel(
   strategy: string,
   mu: number | null | undefined,
+  serverLr?: number | null,
 ): string {
-  return strategy === "fedprox" ? `FedProx (μ = ${mu})` : "FedAvg";
+  return formatStrategy(strategy, { mu, server_lr: serverLr });
 }
 
 function securityLabel(secure: boolean): string {
@@ -310,14 +314,14 @@ export function DemoControl() {
                       type="button"
                       onClick={() => setConfigName(c.name)}
                       aria-pressed={active}
-                      title={`${strategyLabel(c.strategy, c.mu)} · ${securityLabel(c.secure)} · ${c.rounds.num_rounds} rounds`}
+                      title={`${strategyLabel(c.strategy, c.mu, c.server_lr)} · ${securityLabel(c.secure)} · ${c.rounds.num_rounds} rounds`}
                       className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition ${
                         active
                           ? "border-accent bg-accent-soft text-foreground"
                           : "border-border text-muted hover:bg-background hover:text-foreground"
                       }`}
                     >
-                      {strategyLabel(c.strategy, c.mu)}
+                      {strategyLabel(c.strategy, c.mu, c.server_lr)}
                       {c.secure && (
                         <span className="rounded-full bg-mint/15 px-1.5 text-xs text-mint">
                           + security
@@ -333,7 +337,7 @@ export function DemoControl() {
                 onClick={() =>
                   command(
                     `compare/${task}`,
-                    `Run all ${taskConfigs.length} ${task} configs one after another (FedAvg / FedProx, without and with security)? Leave every site running so the comparison is fair.`,
+                    `Run all ${taskConfigs.length} ${task} configs one after another (every strategy, without and with security)? Leave every site running so the comparison is fair.`,
                   )
                 }
               >
@@ -360,7 +364,7 @@ export function DemoControl() {
           {config && (
             <span className="text-sm text-muted">
               {TASK_LABEL[config.task] ?? config.task} ·{" "}
-              {strategyLabel(config.strategy, config.mu)} ·{" "}
+              {strategyLabel(config.strategy, config.mu, config.server_lr)} ·{" "}
               {securityLabel(config.secure)}
             </span>
           )}
@@ -397,7 +401,7 @@ export function DemoControl() {
           label="Run"
           hint={
             run
-              ? `${strategyLabel(run.strategy, run.mu)} · ${run.secure ? "with security" : "without security"} · ${run.run_id.slice(0, 8)}`
+              ? `${strategyLabel(run.strategy, run.mu, run.server_lr)} · ${run.secure ? "with security" : "without security"} · ${run.run_id.slice(0, 8)}`
               : "none yet"
           }
         >

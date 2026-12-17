@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { LineChart, type Series } from "@/components/line-chart";
 import { Badge, Cell, Facts, PageHeader, Row, Section, Stat, Stats, Table } from "@/components/ui";
 import { requireUser } from "@/lib/auth/guard";
-import { fmtBytes, fmtTime } from "@/lib/format";
+import { fmtBytes, fmtTime, formatStrategy } from "@/lib/format";
 import { getRun, listRounds, roundMetricSeries } from "@/lib/queries";
 import { hasReport } from "@/lib/reports";
 
@@ -47,7 +47,7 @@ export default async function RunDetail({ params }: PageProps<"/app/runs/[runId]
             <Badge value={run.status} />
           </Stat>
           <Stat label="Strategy" hint={run.task_name}>
-            {run.strategy}
+            {formatStrategy(run.strategy)}
           </Stat>
           <Stat label="Rounds done" hint={rounds.some((r) => r.state === "FAILED") ? "some failed" : undefined}>
             {rounds.filter((r) => r.state === "DONE").length} of{" "}

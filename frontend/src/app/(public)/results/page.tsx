@@ -3,6 +3,7 @@ import { LineChart } from "@/components/line-chart";
 import { Card, Cell, PageHeader, Row, Table } from "@/components/ui";
 import { REPO_URL } from "@/content/site";
 import results from "@/content/results.json";
+import extra from "@/content/results-extra.json";
 
 export const metadata: Metadata = { title: "Results" };
 
@@ -24,10 +25,20 @@ const LABELS: [string, string][] = [
   ["fedprox_mu0.001_iid", "FedProx μ=0.001, IID"],
   ["fedprox_mu0.01_iid", "FedProx μ=0.01, IID"],
   ["fedprox_mu0.1_iid", "FedProx μ=0.1, IID"],
+  ["fedprox_mu0.5_iid", "FedProx μ=0.5, IID"],
+  ["fedadam_lr0.01_iid", "FedAdam η=0.01, IID"],
+  ["fedadam_lr0.03_iid", "FedAdam η=0.03, IID"],
+  ["fednova_iid", "FedNova, IID"],
+  ["fedmedian_iid", "FedMedian, IID"],
   ["fedavg_label_skew", "FedAvg, label skew"],
   ["fedprox_mu0.001_label_skew", "FedProx μ=0.001, label skew"],
   ["fedprox_mu0.01_label_skew", "FedProx μ=0.01, label skew"],
   ["fedprox_mu0.1_label_skew", "FedProx μ=0.1, label skew"],
+  ["fedprox_mu0.5_label_skew", "FedProx μ=0.5, label skew"],
+  ["fedadam_lr0.01_label_skew", "FedAdam η=0.01, label skew"],
+  ["fedadam_lr0.03_label_skew", "FedAdam η=0.03, label skew"],
+  ["fednova_label_skew", "FedNova, label skew"],
+  ["fedmedian_label_skew", "FedMedian, label skew"],
   ["centralized", "Centralized (pooled data)"],
   ["local_only", "Local only (mean of 4 clients)"],
 ];
@@ -37,28 +48,24 @@ const datasets: {
   title: string;
   about: string;
   findings: string[];
-  note?: string;
 }[] = [
   {
     key: "tabular",
     title: "Bank Marketing (tabular)",
     about: "Predicts whether a customer says yes to a bank offer. About 11% of the rows are “yes”.",
     findings: [
-      "With IID clients, FedAvg and FedProx at every tested μ are within 0.002 F1 of each other (0.521 to 0.523).",
-      "Federated training with IID clients scores at least as high as the pooled-data baseline (0.52 against 0.51) and above clients that train alone (0.45).",
-      "With label-skewed clients, F1 falls from 0.52 to between 0.10 and 0.18, while ROC-AUC drops by only about 0.03. The global model becomes too cautious: it misses most “yes” customers (FedAvg recall 0.10), so accuracy stays near 0.89.",
-      "One client holds 73% of the training rows and almost no “yes” customers, so it dominates the weighted average. FedProx does not help here.",
+      "With IID clients, all five methods (FedAvg, FedProx, FedAdam, FedNova, FedMedian) score within 0.002 F1 of each other (0.515 to 0.517). That is at least as high as the pooled-data baseline (0.505) and above clients that train alone (0.448).",
+      "With label-skewed clients, FedAvg and FedProx drop to about 0.46 to 0.48 F1. FedNova (0.503) and FedMedian (0.501) hold up best, on a level with the pooled-data baseline.",
+      "FedAdam does not beat FedAvg here: under label skew its F1 is 0.466 and its accuracy falls to 0.842 (FedAvg: 0.882).",
     ],
-    note: "Label-skew results for this dataset are not shown yet: they are being checked. The FedProx rows were run before a fix in how FedProx is applied; in a one-seed check, the fix changed tabular F1 by at most 0.02.",
   },
   {
     key: "text",
     title: "SMS Spam (text)",
     about: "Classifies SMS messages as spam or not. About 13% of the messages are spam after removing duplicates.",
     findings: [
-      "With IID clients, FedAvg and FedProx at every tested μ are within 0.004 F1 of each other (0.865 to 0.869).",
-      "Federated training with IID clients scores at least as high as the pooled-data baseline (0.87 against 0.85) and well above clients that train alone (0.77).",
-      "With label-skewed clients, F1 drops to about 0.745 for every federated method, while ROC-AUC stays at 0.978. The models mostly miss spam: recall falls from 0.92 to 0.65.",
+      "With IID clients, FedAvg, FedProx, FedNova and FedMedian score between 0.919 and 0.926 F1, as high as the pooled-data baseline (0.925) and well above clients that train alone (0.875). FedAdam is slightly lower (0.918).",
+      "Label skew costs little: FedAvg and FedProx stay at 0.92. FedNova is the highest (0.936). FedMedian drops the most (0.894) and varies more between seeds.",
     ],
   },
 ];
@@ -67,7 +74,7 @@ const limits = [
   "Each result is the mean ± standard deviation of three seeds on one data split. Small differences can be noise.",
   "Training settings were chosen using the same held-out test set, so the scores are likely a little optimistic.",
   "The centralized and local-only baselines were not tuned separately. A federated score close to or above the centralized one does not show that federated training beats pooling the data.",
-  "These experiments do not use the optional privacy modes.",
+  "The main comparison does not use the optional privacy modes. The privacy table below does.",
 ];
 
 const links = [
@@ -127,7 +134,6 @@ export default function Results() {
                 </Row>
               ))}
             </Table>
-            {d.note && <p className="text-sm text-muted">{d.note}</p>}
 
             <div className="grid gap-4 lg:grid-cols-2">
               {charts
@@ -141,6 +147,10 @@ export default function Results() {
           </section>
         );
       })}
+
+      <Robustness />
+
+      <PrivacyResults />
 
       <Card>
         <h2 className="font-semibold">How to read these numbers</h2>
@@ -169,5 +179,127 @@ export default function Results() {
         <p className="text-sm text-muted">They will be published here when they are ready.</p>
       </section>
     </div>
+  );
+}
+
+type F = { f1: number[] };
+
+const fmt = (c?: F) =>
+  c ? (
+    <span className="whitespace-nowrap tabular-nums">
+      {c.f1[0].toFixed(3)}
+      <span className="text-muted"> ± {c.f1[1].toFixed(3)}</span>
+    </span>
+  ) : (
+    "-"
+  );
+
+const TASKS = [
+  ["text", "SMS Spam (text)"],
+  ["tabular", "Bank Marketing (tabular)"],
+] as const;
+
+const NAMES: Record<string, string> = {
+  fedavg: "FedAvg",
+  fedprox: "FedProx",
+  fedadam: "FedAdam",
+  fednova: "FedNova",
+  fedmedian: "FedMedian",
+};
+
+/** One malicious client: F1 per method for each attack, with IID and label-skewed clients. */
+function Robustness() {
+  const attacks: [string, string][] = [
+    ["none", "No attack"],
+    ["label_flip", "Label flip"],
+    ["sign_flip_x1", "Sign flip ×1"],
+    ["sign_flip_x5", "Sign flip ×5"],
+  ];
+  return (
+    <section className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">One malicious client</h2>
+        <p className="max-w-4xl text-sm text-muted">
+          One of the four clients (client_3) attacks the training. “Label flip” trains on flipped labels. “Sign flip”
+          uploads its update with the sign reversed, ×1 or ×5 as large. Numbers are F1 on the held-out test set.
+        </p>
+      </div>
+      <ul className="max-w-4xl list-disc space-y-1 pl-5 text-sm text-muted">
+        <li>
+          With IID clients, FedMedian is the only method that holds up against a strong attack. On SMS Spam it keeps
+          0.860 F1 under sign flip ×5 while FedAvg falls to 0.022. On Bank Marketing it keeps 0.503.
+        </li>
+        <li>
+          With label-skewed clients on SMS Spam, no method is safe: honest clients already disagree, so the median
+          cannot tell them from the attacker (FedMedian drops to 0.000 F1 under sign flip).
+        </li>
+        <li>FedMedian cannot be combined with the privacy extension, because it needs each client&apos;s own update.</li>
+      </ul>
+      {TASKS.map(([task, title]) => {
+        const cases = extra.poisoning[task] as Record<string, F>;
+        return (
+          <div key={task} className="space-y-2">
+            <h3 className="text-sm font-semibold">{title}</h3>
+            <Table head={["Method", "Clients", ...attacks.map(([, l]) => l)]}>
+              {["iid", "label_skew"].flatMap((split) =>
+                ["fedavg", "fedadam", "fednova", "fedmedian"].map((st) => (
+                  <Row key={`${split}-${st}`}>
+                    <Cell>{NAMES[st]}</Cell>
+                    <Cell>{split === "iid" ? "IID" : "Label skew"}</Cell>
+                    {attacks.map(([a]) => (
+                      <Cell key={a}>{fmt(cases[`${st}_${split}_${a}`])}</Cell>
+                    ))}
+                  </Row>
+                )),
+              )}
+            </Table>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** F1 without privacy next to F1 with clipping, noise and SecAgg+, per method. */
+function PrivacyResults() {
+  // The runs without privacy use the same settings (μ, η) as the privacy run they sit next to.
+  const pair = (plain: Record<string, F>, priv: Record<string, F>, st: string, split: string) => {
+    const key = Object.keys(priv).find((k) => k.startsWith(`${st}_`) && k.endsWith(`_${split}_secagg_dp`));
+    return key ? [plain[key.replace("_secagg_dp", "")], priv[key]] : [undefined, undefined];
+  };
+  return (
+    <section className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">With the privacy modes on</h2>
+        <p className="max-w-4xl text-sm text-muted">
+          The same methods with clipping, noise and secure aggregation (SecAgg+) switched on, next to the runs without
+          them. The noise does not come with a formal privacy guarantee.
+        </p>
+      </div>
+      {TASKS.map(([task, title]) => {
+        const plain = results[task] as unknown as Record<string, F>;
+        const priv = extra.privacy[task] as Record<string, F>;
+        return (
+          <div key={task} className="space-y-2">
+            <h3 className="text-sm font-semibold">{title}</h3>
+            <Table head={["Method", "IID", "IID + privacy", "Label skew", "Label skew + privacy"]}>
+              {["fedavg", "fedprox", "fedadam", "fednova"].map((st) => {
+                const [iid, iidP] = pair(plain, priv, st, "iid");
+                const [skew, skewP] = pair(plain, priv, st, "label_skew");
+                return (
+                  <Row key={st}>
+                    <Cell>{NAMES[st]}</Cell>
+                    <Cell>{fmt(iid)}</Cell>
+                    <Cell>{fmt(iidP)}</Cell>
+                    <Cell>{fmt(skew)}</Cell>
+                    <Cell>{fmt(skewP)}</Cell>
+                  </Row>
+                );
+              })}
+            </Table>
+          </div>
+        );
+      })}
+    </section>
   );
 }

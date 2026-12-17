@@ -6,9 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const root = new URL("../../results/comparison/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 
-// Cases left out of the page.
-// tabular label skew: these runs used max_num_samples 10000, but one skewed client has more
-// training rows than that, so its updates were over the cap. Remove after a re-run.
+// Cases left out of the page. None at the moment.
 const SKIP = {};
 
 const METRICS = ["f1", "roc_auc", "pr_auc", "accuracy"];
@@ -40,6 +38,30 @@ function build(task) {
   return cases;
 }
 
+/** F1 and ROC-AUC (mean, std) of every case in ../results/<dir>/<task>/summary.csv. */
+function summary(dir, task) {
+  const file = new URL(`../../results/${dir}/${task}/summary.csv`, import.meta.url);
+  const [header, ...lines] = readFileSync(file, "utf8").trim().split(/\r?\n/);
+  const columns = header.split(",");
+  const cases = {};
+  for (const line of lines) {
+    const row = Object.fromEntries(line.split(",").map((v, i) => [columns[i], v]));
+    if (row.case.startsWith("local_only") || row.case === "centralized") continue;
+    cases[row.case] = {
+      f1: [Number(row.f1_mean), Number(row.f1_std)],
+      roc_auc: [Number(row.roc_auc_mean), Number(row.roc_auc_std)],
+    };
+  }
+  return cases;
+}
+
 const out = { tabular: build("tabular"), text: build("text") };
-writeFileSync(new URL("../src/content/results.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
+// One malicious client (poisoning) and the privacy modes (SecAgg+ with noise), per task.
+const extra = {
+  poisoning: { tabular: summary("poisoning", "tabular"), text: summary("poisoning", "text") },
+  privacy: { tabular: summary("privacy", "tabular"), text: summary("privacy", "text") },
+};
+const dest = (name) => new URL(`../src/content/${name}`, import.meta.url);
+writeFileSync(dest("results.json"), JSON.stringify(out, null, 1) + "\n");
+writeFileSync(dest("results-extra.json"), JSON.stringify(extra, null, 1) + "\n");
 console.log(Object.entries(out).map(([t, c]) => `${t}: ${Object.keys(c).join(", ")}`).join("\n"));

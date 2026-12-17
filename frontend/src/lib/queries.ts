@@ -353,6 +353,7 @@ export type CompareRun = {
   created_at: Date;
   model_version: number;
   mu: number | null;
+  server_lr: number | null;
   secure: boolean;
   secagg: boolean;
   num_rounds: number;
@@ -367,6 +368,7 @@ export type CompareRun = {
 
 const COMPARE_COLUMNS = `r.run_id, r.name, r.status, r.strategy, r.task_name, r.created_at, r.model_version,
   (r.config->'strategy'->>'mu')::float8 AS mu,
+  (r.config->'strategy'->>'server_lr')::float8 AS server_lr,
   coalesce((r.config->'privacy'->>'enabled')::boolean, false) AS secure,
   coalesce((r.config->'privacy'->>'secagg_enabled')::boolean, false) AS secagg,
   (r.config->'rounds'->>'num_rounds')::int AS num_rounds,

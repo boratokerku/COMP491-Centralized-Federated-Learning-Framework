@@ -92,6 +92,7 @@ const limits = [
   "Without secure aggregation, the server can see each client\u2019s clipped and noisy update.",
   "Client public keys used by secure aggregation are not signed. The protection assumes that the server passes them on unchanged.",
   "With secure aggregation, the server cannot sanity-check updates one by one. It checks the combined model, and a masked update that fails validation fails the whole round.",
+  "FedMedian needs each client’s own update, so it cannot be combined with the privacy extension or secure aggregation. FedAdam and FedNova work with it.",
 ];
 
 const securityLinks = [

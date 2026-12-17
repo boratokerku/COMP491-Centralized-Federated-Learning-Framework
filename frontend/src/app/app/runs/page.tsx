@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Cell, Empty, PageHeader, Row, Table } from "@/components/ui";
 import { requireUser } from "@/lib/auth/guard";
-import { fmtTime, shortId } from "@/lib/format";
+import { fmtTime, formatStrategy, shortId } from "@/lib/format";
 import { listRuns } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Runs" };
@@ -30,7 +30,7 @@ export default async function Runs() {
                 <Cell>
                   <Badge value={r.status} />
                 </Cell>
-                <Cell>{r.strategy}</Cell>
+                <Cell>{formatStrategy(r.strategy)}</Cell>
                 <Cell>{r.task_name}</Cell>
                 <Cell>v{r.model_version}</Cell>
                 <Cell>{fmtTime(r.started_at)}</Cell>
