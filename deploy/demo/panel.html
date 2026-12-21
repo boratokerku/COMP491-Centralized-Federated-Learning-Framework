@@ -171,7 +171,7 @@ async function loadInfo() {
     const o = document.createElement("option");
     o.value = c.name;
     const strategy = strategyName(c);
-    o.textContent = `${c.task === "text" ? "Text (SMS)" : "Tabular (banka)"} · ${strategy} · ${c.secure ? "güvenlik açık (DP + SecAgg+)" : "güvenlik kapalı"} · ${c.rounds.num_rounds} round`;
+    o.textContent = `${c.task === "text" ? "Text (SMS)" : "Tabular (banka)"} · ${strategy} · ${c.secure ? "güvenlik açık (DP + SecAgg)" : "güvenlik kapalı"} · ${c.rounds.num_rounds} round`;
     sel.appendChild(o);
   }
   $("weblink").href = info.web_url + "/app/dashboards";

@@ -1,4 +1,4 @@
-"""Tests for Faz 4: ClientRuntime DP/SecAgg+ flow, peer share encryption, and HttpTransport."""
+"""Tests for Faz 4: ClientRuntime DP/SecAgg flow, peer share encryption, and HttpTransport."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ from cfl.simulation.transport import InMemoryTransport
 
 
 class _TinyTask(TaskSpec):
-    """Minimal TaskSpec for fast end-to-end ClientRuntime privacy & SecAgg+ tests."""
+    """Minimal TaskSpec for fast end-to-end ClientRuntime privacy & SecAgg tests."""
 
     name = "tabular"
     preprocessing_version = "1.0"
@@ -385,7 +385,7 @@ class TestClientRuntimePrivacy:
         assert seen_update_ids[0] == seen_update_ids[1]
 
 
-# ========================== 3. HttpTransport SecAgg+ Methods ==========================
+# ========================== 3. HttpTransport SecAgg Methods ==========================
 
 
 class TestHttpTransportSecAgg:

@@ -1,4 +1,4 @@
-"""Tests for Faz 3: Blind Aggregator, Coordinator SecAgg+ orchestration, and Gateway endpoints."""
+"""Tests for Faz 3: Blind Aggregator, Coordinator SecAgg orchestration, and Gateway endpoints."""
 
 from __future__ import annotations
 
@@ -269,7 +269,7 @@ class TestBlindAggregator:
             assert not store.exists(rec.key)
 
 
-# ========================== 2. Coordinator SecAgg+ Lifecycle ==========================
+# ========================== 2. Coordinator SecAgg Lifecycle ==========================
 
 
 def _make_coordinator(
@@ -527,7 +527,7 @@ class TestCoordinatorSecAggLifecycle:
         for them forever, and a site that polled the unmask status after the round had been
         aggregated (its unmask state deleted) was told "not ready" forever. Every later round then
         failed with quorum_not_met. A closed round must answer with an error, which ends the
-        client's SecAgg+ session so it polls for the next round."""
+        client's SecAgg session so it polls for the next round."""
         clock = _ManualClock()
         coord, state, _, _ = _make_coordinator(clock)
         clients = ["c1", "c2", "c3", "c4"]
@@ -557,7 +557,7 @@ class TestCoordinatorSecAggLifecycle:
             coord.get_unmask_status(run_id, 1, "c2")
 
 
-# ========================== 3. Gateway SecAgg+ HTTP Endpoints ==========================
+# ========================== 3. Gateway SecAgg HTTP Endpoints ==========================
 
 
 class TestGatewaySecAggEndpoints:

@@ -42,7 +42,7 @@ export const updates: { week: string; date: string; items: string[] }[] = [
     items: [
       "New aggregation strategies: FedAdam, FedNova and FedMedian, compared with FedAvg and FedProx on both datasets, with and without label skew.",
       "Poisoning experiment: label-flip and sign-flip malicious clients. FedMedian is the only method that holds up against a strong attack with IID clients.",
-      "Privacy comparison across strategies with clipping, noise and SecAgg+; FedMedian is refused when the privacy extension is on.",
+      "Privacy comparison across strategies with clipping, noise and SecAgg; FedMedian is refused when the privacy extension is on.",
       "Score tuning with logit adjustment replaces class weights; the comparison results were regenerated.",
       "Multi-VM cloud demo runbook and distributed demo configurations; the demo control panel lists every strategy.",
     ],
@@ -71,7 +71,7 @@ export const updates: { week: string; date: string; items: string[] }[] = [
     week: "Week 6",
     date: "2026-11-26",
     items: [
-      "Privacy extension: update clipping, calibrated noise, and secure aggregation (SecAgg+) with dropout recovery. All optional and off by default.",
+      "Privacy extension: update clipping, calibrated noise, and secure aggregation (SecAgg) with dropout recovery. All optional and off by default.",
       "Optional mutual TLS between clients and the gateway.",
       "Run reports show the privacy settings of a run.",
     ],

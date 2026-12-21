@@ -41,7 +41,7 @@ def main() -> int:
     parser.add_argument(
         "--no-secagg",
         action="store_true",
-        help="when privacy is enabled, disable SecAgg+ masking (Clipping + DP only)",
+        help="when privacy is enabled, disable SecAgg masking (Clipping + DP only)",
     )
     parser.add_argument("--clip-norm", type=float, default=None, help="override privacy.clip_norm")
     parser.add_argument(

@@ -177,7 +177,7 @@ def test_privacy_delta_scale_is_the_trust_weighted_step_count():
 
 
 def _privacy_round(r: Round, deltas: dict, samples: dict, alphas: dict, secagg: bool):
-    """Clients upload trust-weighted deltas, as with privacy.enabled; with SecAgg+ quantized
+    """Clients upload trust-weighted deltas, as with privacy.enabled; with SecAgg quantized
     and masked so that only their sum can be recovered."""
     ids = sorted(deltas)
     ctx = round_context(RUN, 1)

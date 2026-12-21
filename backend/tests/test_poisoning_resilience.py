@@ -64,7 +64,7 @@ class TestPoisoningResilience:
         )
         assert torch.linalg.vector_norm(fedavg_out["w"]).item() > 1000.0
 
-        # Protected (Clip C=1.0 + Dynamic Trust α_i + SecAgg+):
+        # Protected (Clip C=1.0 + Dynamic Trust α_i + SecAgg):
         # Attacker has erratic validation loss and dropped previously -> low trust weight α.
         trust = compute_dynamic_trust_weights(
             [
@@ -220,6 +220,6 @@ class TestPrivacyReporting:
 
         md = render_markdown(summary, plots=[])
         assert "## Privacy" in md
-        assert "SecAgg+ masking" in md
+        assert "SecAgg masking" in md
         assert "Clip norm (C)" in md
         assert "0.0060" in md

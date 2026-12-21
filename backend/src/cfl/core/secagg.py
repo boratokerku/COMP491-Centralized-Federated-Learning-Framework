@@ -1,4 +1,4 @@
-"""Secure Aggregation (SecAgg+) primitives: double masking and dropout recovery.
+"""Secure Aggregation (SecAgg) primitives: double masking and dropout recovery.
 
 Follows Bonawitz et al., "Practical Secure Aggregation for Privacy-Preserving Machine
 Learning" (CCS 2017):

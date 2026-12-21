@@ -78,7 +78,7 @@ const optional = [
     text: "Before uploading, a client limits the size (L2 norm) of its model change and adds Gaussian noise. The noise per client gets smaller as more clients are selected. In this mode, updates are weighted by a trust score instead of by sample count. The score uses participation, on-time delivery, reported sample counts and the stability of reported validation loss.",
   },
   {
-    title: "Secure aggregation (SecAgg+)",
+    title: "Secure aggregation (SecAgg)",
     text: "Builds on clipping and noise. Each client masks its update before uploading, and the masks are removed only from the combined sum. If some clients drop out, the round can still be unmasked as long as enough of the others stay to meet the recovery threshold. The design follows Bonawitz et al. (CCS 2017).",
   },
   {

@@ -50,7 +50,7 @@ docker compose -f deploy/docker-compose.yml run --rm coordinator \
 docker compose -f deploy/docker-compose.yml logs -f coordinator
 ```
 
-`configs/demo_*.yaml` are short distributed runs for demonstrations; `configs/sim_*.yaml` are for `run_simulation.py`. For each dataset (`tabular`, `text`) there are four: `demo_<task>.yaml` (FedAvg), `demo_<task>_fedprox.yaml` (FedProx, mu 0.01), and `demo_<task>_fedavg_privacy.yaml` / `demo_<task>_fedprox_privacy.yaml` with the privacy extension (clipping, local DP, SecAgg+, dynamic trust).
+`configs/demo_*.yaml` are short distributed runs for demonstrations; `configs/sim_*.yaml` are for `run_simulation.py`. For each dataset (`tabular`, `text`) there are four: `demo_<task>.yaml` (FedAvg), `demo_<task>_fedprox.yaml` (FedProx, mu 0.01), and `demo_<task>_fedavg_privacy.yaml` / `demo_<task>_fedprox_privacy.yaml` with the privacy extension (clipping, local DP, SecAgg, dynamic trust).
 
 ### Demo panel (one click, one machine)
 

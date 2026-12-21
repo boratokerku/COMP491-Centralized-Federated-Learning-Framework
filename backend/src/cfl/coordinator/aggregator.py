@@ -74,7 +74,7 @@ class RoundInput:
     updates: list[UpdateRecord]
     min_participants: int
     max_num_samples: int | None = None  # per-client cap on the reported sample count
-    # Privacy extension (SecAgg+ and/or DP delta aggregation)
+    # Privacy extension (SecAgg and/or DP delta aggregation)
     privacy_delta: bool = False
     secagg_enabled: bool = False
     secagg_self_seeds: dict[str, bytes] | None = None
@@ -258,7 +258,7 @@ class Aggregator:
     ) -> tuple[StateDict, StateDict]:
         if not (r.secagg_enabled or r.privacy_delta):
             return self.strategy.aggregate_with_state(global_weights, accepted, server_state)
-        # Privacy extension: clients upload trust-weighted deltas (masked with SecAgg+).
+        # Privacy extension: clients upload trust-weighted deltas (masked with SecAgg).
         deltas = self._privacy_deltas(r, accepted)
         scale = self.strategy.privacy_delta_scale(accepted, r.trust_weights)
         if scale != 1.0:
@@ -274,7 +274,7 @@ class Aggregator:
         return self.strategy.apply_delta_with_state(global_weights, total, server_state)
 
     def _privacy_deltas(self, r: RoundInput, accepted: list[ClientUpdate]) -> list[StateDict]:
-        """The deltas to add to the global model: the unmasked SecAgg+ sum as a single delta,
+        """The deltas to add to the global model: the unmasked SecAgg sum as a single delta,
         or each client's DP delta; both rescaled when dropouts left the trust weights short
         of 1."""
         if r.secagg_enabled:

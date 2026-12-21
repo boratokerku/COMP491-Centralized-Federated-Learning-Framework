@@ -122,7 +122,7 @@ class ClientSection(_Strict):
 
 
 class PrivacySection(_Strict):
-    """Optional privacy extension settings: gradient clipping, Local DP and SecAgg+."""
+    """Optional privacy extension settings: gradient clipping, Local DP and SecAgg."""
 
     enabled: bool = False
     clip_norm: float = Field(default=DEFAULT_CLIP_NORM, gt=0)  # C

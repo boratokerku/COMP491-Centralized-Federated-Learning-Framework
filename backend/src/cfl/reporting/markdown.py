@@ -71,7 +71,7 @@ def render_markdown(summary: dict[str, Any], plots: list[str]) -> str:
         out += ["## Privacy", ""]
         priv_rows = [
             ["Privacy extension", "enabled" if priv.get("enabled") else "disabled"],
-            ["SecAgg+ masking", "enabled" if priv.get("secagg_enabled") else "disabled"],
+            ["SecAgg masking", "enabled" if priv.get("secagg_enabled") else "disabled"],
         ]
         if priv.get("enabled"):
             priv_rows += [

@@ -1,4 +1,4 @@
-"""Per-round privacy and SecAgg+ ephemeral state stored in the shared ModelStore.
+"""Per-round privacy and SecAgg ephemeral state stored in the shared ModelStore.
 
 Both the gateway and coordinator mount the same ModelStore (InMemoryModelStore in simulation,
 FileModelStore on the shared `/models` volume in Docker), so storing per-client JSON files

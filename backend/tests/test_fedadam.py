@@ -349,7 +349,7 @@ def test_stateless_strategies_add_the_privacy_delta():
 
 
 def _privacy_round(r: Round, deltas: dict[str, dict], secagg: bool) -> RoundInput:
-    """Clients upload deltas instead of models, as with privacy.enabled; with SecAgg+ they are
+    """Clients upload deltas instead of models, as with privacy.enabled; with SecAgg they are
     quantized and masked so that only their sum can be recovered."""
     ids = sorted(deltas)
     ctx = round_context(RUN, 1)

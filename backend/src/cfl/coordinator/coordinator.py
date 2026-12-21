@@ -83,7 +83,7 @@ class Step(StrEnum):
     OPENED = "opened"  # a new round is collecting
     WAITING_FOR_CLIENTS = "waiting_for_clients"  # too few eligible clients to open a round
     COLLECTING = "collecting"  # round open, waiting for updates or the deadline
-    UNMASKING = "unmasking"  # SecAgg+ round waiting for Shamir unmask shares
+    UNMASKING = "unmasking"  # SecAgg round waiting for Shamir unmask shares
     DONE = "done"  # round aggregated, global model advanced
     FAILED = "failed"  # round failed (quorum, aggregation or evaluation), model unchanged
     COMPLETED = "completed"  # all rounds attempted, final model delivered, run finished
@@ -417,7 +417,7 @@ class Coordinator:
             secagg_threshold=params.secagg_threshold if params else None,
         )
 
-    # -- SecAgg+ key exchange and unmasking endpoints (called by Gateway) ----------------------
+    # -- SecAgg key exchange and unmasking endpoints (called by Gateway) ----------------------
 
     def _require_secagg_round(
         self, run_id: str, round_id: int, client_id: str
@@ -718,7 +718,7 @@ class Coordinator:
         return self._aggregate(run, config, aggregating)
 
     def _close_secagg_round(self, run: RunRecord, config: RunConfig, round_: RoundRecord) -> Step:
-        """SecAgg+ round closure: upload collection -> Shamir unmasking -> blind aggregation."""
+        """SecAgg round closure: upload collection -> Shamir unmasking -> blind aggregation."""
         now = self.clock()
         params = self.secagg.load_params(run.run_id, round_.round_id)
         if params is None or params.secagg_threshold is None:

@@ -114,7 +114,7 @@ class _State:
 
 @dataclass
 class _SecAggSession:
-    """In-flight per-round SecAgg+ state, advanced cooperatively one stage per step()."""
+    """In-flight per-round SecAgg state, advanced cooperatively one stage per step()."""
 
     task: TaskAssignment
     metrics: dict[str, float]
@@ -368,7 +368,7 @@ class ClientRuntime:
                     )
                 )
             except (GatewayHTTPError, ValueError, KeyError) as exc:
-                self.log(f"round {task.round_id}: SecAgg+ key submit refused ({exc})")
+                self.log(f"round {task.round_id}: SecAgg key submit refused ({exc})")
                 self._finish_secagg_round(task)
                 return
             self._secagg = _SecAggSession(
@@ -396,7 +396,7 @@ class ClientRuntime:
         self._upload(meta, weights)
 
     def _advance_secagg(self) -> bool:
-        """Advance an in-flight SecAgg+ session by one stage; False while waiting on peers."""
+        """Advance an in-flight SecAgg session by one stage; False while waiting on peers."""
         s = self._secagg
         if s is None:
             return False
@@ -505,7 +505,7 @@ class ClientRuntime:
                     return False
                 surviving_set, dropped_set = set(status.surviving), set(status.dropped)
                 if self.client_id not in surviving_set:
-                    self.log(f"round {s.task.round_id}: excluded from SecAgg+ survivors; skipping")
+                    self.log(f"round {s.task.round_id}: excluded from SecAgg survivors; skipping")
                     self._finish_secagg_round(s.task)
                     return True
                 revealed: list[RevealedShare] = []
@@ -529,11 +529,11 @@ class ClientRuntime:
                     )
                 )
                 self._report_transfer(s.task.run_id, s.task.round_id, "secagg_unmask")
-                self.log(f"round {s.task.round_id}: SecAgg+ unmask shares submitted")
+                self.log(f"round {s.task.round_id}: SecAgg unmask shares submitted")
                 self._finish_secagg_round(s.task)
                 return True
         except (GatewayHTTPError, PermissionError, ValueError, KeyError) as exc:
-            self.log(f"round {s.task.round_id}: SecAgg+ session ended ({exc})")
+            self.log(f"round {s.task.round_id}: SecAgg session ended ({exc})")
             self._finish_secagg_round(s.task)
             return True
         return False

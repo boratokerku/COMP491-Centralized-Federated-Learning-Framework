@@ -288,7 +288,7 @@ export default async function Compare({ searchParams }: PageProps<"/app/compare"
 
           <Section
             title="Effect of security"
-            hint="Runs with the same dataset and strategy, once with privacy.enabled off and once on (clipping, local DP noise, SecAgg+ masking, dynamic trust weights): what the protection costs in model quality, time and traffic."
+            hint="Runs with the same dataset and strategy, once with privacy.enabled off and once on (clipping, local DP noise, SecAgg masking, dynamic trust weights): what the protection costs in model quality, time and traffic."
           >
             {pairs.length === 0 ? (
               <Empty>

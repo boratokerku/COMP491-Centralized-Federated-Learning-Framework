@@ -311,7 +311,7 @@ class HttpTransport(Transport):
             raise _error(response)
         return (time.perf_counter() - start) * 1000
 
-    # -- SecAgg+ key exchange & unmasking -------------------------------------------------------
+    # -- SecAgg key exchange & unmasking -------------------------------------------------------
     def submit_round_keys(self, submit: RoundKeySubmit) -> RoundKeysResponse:
         response = self._request(
             "secagg_keys",

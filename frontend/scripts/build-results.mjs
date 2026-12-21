@@ -56,7 +56,7 @@ function summary(dir, task) {
 }
 
 const out = { tabular: build("tabular"), text: build("text") };
-// One malicious client (poisoning) and the privacy modes (SecAgg+ with noise), per task.
+// One malicious client (poisoning) and the privacy modes (SecAgg with noise), per task.
 const extra = {
   poisoning: { tabular: summary("poisoning", "tabular"), text: summary("poisoning", "text") },
   privacy: { tabular: summary("privacy", "tabular"), text: summary("privacy", "text") },

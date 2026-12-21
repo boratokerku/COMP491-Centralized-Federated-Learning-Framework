@@ -322,7 +322,7 @@ Task polling (e.g. every 2–5 seconds while a client is idle).
 | `clip_norm` | Optional (`> 0`). When privacy is enabled, L2 norm bound $C$ applied to $\Delta w_i = w_i - w^t$. |
 | `sigma_t` | Optional (`>= 0`). Calibrated Local DP noise std $\sigma_t = \sigma_0 / \sqrt{N_t}$ added to the clipped delta. |
 | `trust_weight` | Optional (`(0, 1]`). Metadata-based trust weight $\alpha_i^t$ ($\sum \alpha_i^t = 1$); client scales $\tilde{w}_i = \alpha_i^t \Delta w_i'$. |
-| `secagg_threshold` | Optional (`>= 2`). When set, SecAgg+ is active with Shamir recovery threshold $k_t$ (see section 3.8). |
+| `secagg_threshold` | Optional (`>= 2`). When set, SecAgg is active with Shamir recovery threshold $k_t$ (see section 3.8). |
 
 - **`204 No Content`:** not selected, no collecting round, or the update for this round was already accepted.
 - **`401` / `403`:** token invalid, client disabled or not registered.
@@ -424,7 +424,7 @@ Download `onnx` and `artifact` (and optionally `manifest`, `safetensors`), then 
 
 ---
 
-### 3.8 Privacy Extension & SecAgg+ Endpoints (`POST/GET /rounds/{round_id}/keys`, `GET/POST /rounds/{round_id}/unmask`)
+### 3.8 Privacy Extension & SecAgg Endpoints (`POST/GET /rounds/{round_id}/keys`, `GET/POST /rounds/{round_id}/unmask`)
 Used when `TaskAssignment` carries privacy parameters (`clip_norm`, `sigma_t`, `trust_weight`) and `secagg_threshold` ($k_t$). Both `cfl-client` and Independent Clients follow the same weight-tensor protocol (data-agnostic across tabular and text tasks).
 
 #### Client-Side Privacy Pipeline
@@ -434,7 +434,7 @@ Used when `TaskAssignment` carries privacy parameters (`clip_norm`, `sigma_t`, `
 4. **FedNova only** (`config.normalize_delta_by_steps`): divide by the local step count $\tau_i = \text{local\_epochs} \cdot \lceil n_i / \text{batch\_size} \rceil$; the server multiplies the sum by $\tau_{\text{eff}} = \sum_i \alpha_i^t \tau_i$.
 5. Scale by coordinator-assigned metadata trust weight: $\tilde{w}_i = \alpha_i^t \Delta w_i'$.
 6. **DP-only mode (`secagg_threshold == null`):** upload `float32` $\tilde{w}_i$ via `POST /update`.
-7. **SecAgg+ mode (`secagg_threshold != null`):** quantize $\tilde{w}_i$ to `int64` fixed-point ($\text{scale}=2^{24}, M=2^{48}$), run the key exchange and unmasking steps below, and upload the masked `int64` safetensors payload $\hat{w}_i$ via `POST /update`.
+7. **SecAgg mode (`secagg_threshold != null`):** quantize $\tilde{w}_i$ to `int64` fixed-point ($\text{scale}=2^{24}, M=2^{48}$), run the key exchange and unmasking steps below, and upload the masked `int64` safetensors payload $\hat{w}_i$ via `POST /update`.
 
 #### `POST /rounds/{round_id}/keys` & `GET /rounds/{round_id}/keys?run_id=<uuid>`
 - **Access:** clients `SELECTED` for `round_id` while the round is `COLLECTING` (`403 not_selected`, `404 unknown_round`, `409 secagg_state_error`, `422 round_id_mismatch`).

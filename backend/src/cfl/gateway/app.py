@@ -513,7 +513,7 @@ def create_app(
         status = INTAKE_STATUS.get(IntakeReason(ack.reason) if ack.reason else None, 500)
         return JSONResponse(status_code=status, content=body.model_dump(mode="json"))
 
-    # -- 3.9 SecAgg+ key exchange & unmasking -------------------------------------------------
+    # -- 3.9 SecAgg key exchange & unmasking -------------------------------------------------
     def _secagg_call(fn):
         try:
             return fn()

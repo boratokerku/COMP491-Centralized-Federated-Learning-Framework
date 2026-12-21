@@ -474,10 +474,10 @@ Mean F1 of the global model every second round:
 ### Text: FedAdam with the privacy extension
 
 With `privacy.enabled` the server only sees the sum of the clients' clipped, noised and
-trust-weighted deltas (unmasked with SecAgg+). FedAvg adds that sum to the global model;
+trust-weighted deltas (unmasked with SecAgg). FedAvg adds that sum to the global model;
 FedAdam now uses it as its pseudo-gradient (`FedAdam.apply_delta_with_state`), so the privacy
 pipeline on the clients is unchanged. Settings as in `sim_text_privacy.yaml`: clip norm 2.0,
-base noise std 0.005, SecAgg+ on; 3 seeds, 20 rounds, the partitions above.
+base noise std 0.005, SecAgg on; 3 seeds, 20 rounds, the partitions above.
 
 ```bash
 python backend/scripts/run_comparison.py --tasks text --strategies fedavg fedadam \
@@ -491,7 +491,7 @@ python backend/scripts/run_comparison.py --tasks text --strategies fedavg fedada
 | FedAdam, server_lr 0.03 | 0.868 ± 0.016 | **0.885 ± 0.006** | 0.828 ± 0.005 | 0.710 ± 0.040 |
 | FedAdam, server_lr 0.1 | 0.859 ± 0.007 | 0.884 ± 0.011 | 0.846 ± 0.005 | **0.829 ± 0.018** |
 
-"off"/"on" is the privacy extension (clipping, local DP noise, SecAgg+, dynamic trust weights).
+"off"/"on" is the privacy extension (clipping, local DP noise, SecAgg, dynamic trust weights).
 Centralized: 0.854; local only: 0.769. Full metrics: `results/fedadam_privacy/text/`.
 
 Mean F1 every second round, privacy on:
@@ -594,7 +594,7 @@ python backend/scripts/run_comparison.py --tasks text --strategies fedavg fednov
     --privacy-mode both --out results/fednova_privacy
 ```
 
-Same settings as the FedAdam privacy runs (clip 2.0, base noise 0.005, SecAgg+, 3 seeds,
+Same settings as the FedAdam privacy runs (clip 2.0, base noise 0.005, SecAgg, 3 seeds,
 20 rounds); the FedAvg rows reproduced them exactly. FedAdam rows from the previous section.
 
 | F1 (mean ± SD) | IID, privacy off | IID, privacy on | Label skew, off | Label skew, on |

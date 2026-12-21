@@ -1,4 +1,4 @@
-"""Tests for Faz 2: privacy configuration (RunConfig/PrivacySection) and SecAgg+ protocol models."""
+"""Tests for Faz 2: privacy configuration (RunConfig/PrivacySection) and SecAgg protocol models."""
 
 from __future__ import annotations
 

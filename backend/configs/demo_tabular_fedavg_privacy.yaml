@@ -29,7 +29,7 @@ client:
   # Local logit calibration (FedLC / Menon et al.): prevents label-skew logit bias drift.
   logit_adjustment_tau: 0.8
 
-# Privacy extension ("with security"): L2 clipping, client-count-aware local DP, pairwise SecAgg+
+# Privacy extension ("with security"): L2 clipping, client-count-aware local DP, pairwise SecAgg
 # masking and dynamic trust weights. Same settings as configs/sim_*_privacy.yaml.
 privacy:
   enabled: true

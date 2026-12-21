@@ -352,7 +352,7 @@ def main() -> int:
     parser.add_argument(
         "--no-secagg",
         action="store_true",
-        help="when privacy is on/both, run Clip+DP only (disable SecAgg+ masking)",
+        help="when privacy is on/both, run Clip+DP only (disable SecAgg masking)",
     )
     parser.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "comparison")
     args = parser.parse_args()

@@ -1,5 +1,5 @@
 # Run config for local simulation on UCI SMS Spam Collection with the Privacy Extension enabled
-# (FedProx + L2 Clipping + Client-Count-Aware Local DP + Pairwise SecAgg+ + Dynamic Trust α_i).
+# (FedProx + L2 Clipping + Client-Count-Aware Local DP + Pairwise SecAgg + Dynamic Trust α_i).
 run:
   name: sim-text-fedprox-privacy
   seed: 42

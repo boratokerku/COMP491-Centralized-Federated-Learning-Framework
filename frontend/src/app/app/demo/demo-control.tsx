@@ -143,7 +143,7 @@ function strategyLabel(
 
 function securityLabel(secure: boolean): string {
   return secure
-    ? "with security (clipping + DP + SecAgg+)"
+    ? "with security (clipping + DP + SecAgg)"
     : "without security";
 }
 
@@ -348,7 +348,7 @@ export function DemoControl() {
         })}
 
         <p className="text-xs text-muted">
-          Security = update clipping + local differential privacy + SecAgg+
+          Security = update clipping + local differential privacy + SecAgg
           secure aggregation. Each run has {config?.rounds.num_rounds ?? 10}{" "}
           rounds.
         </p>

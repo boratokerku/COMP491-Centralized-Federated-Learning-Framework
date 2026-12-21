@@ -260,7 +260,7 @@ function Robustness() {
   );
 }
 
-/** F1 without privacy next to F1 with clipping, noise and SecAgg+, per method. */
+/** F1 without privacy next to F1 with clipping, noise and SecAgg, per method. */
 function PrivacyResults() {
   // The runs without privacy use the same settings (μ, η) as the privacy run they sit next to.
   const pair = (plain: Record<string, F>, priv: Record<string, F>, st: string, split: string) => {
@@ -272,7 +272,7 @@ function PrivacyResults() {
       <div className="space-y-1">
         <h2 className="text-lg font-semibold">With the privacy modes on</h2>
         <p className="max-w-4xl text-sm text-muted">
-          The same methods with clipping, noise and secure aggregation (SecAgg+) switched on, next to the runs without
+          The same methods with clipping, noise and secure aggregation (SecAgg) switched on, next to the runs without
           them. The noise does not come with a formal privacy guarantee.
         </p>
       </div>

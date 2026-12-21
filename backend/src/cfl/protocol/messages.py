@@ -123,7 +123,7 @@ class TaskAssignment(BaseModel):
     model_version: int
     deadline: datetime
     config: dict[str, Any] = Field(default_factory=dict)
-    # Per-round privacy / SecAgg+ parameters (None when privacy is disabled).
+    # Per-round privacy / SecAgg parameters (None when privacy is disabled).
     clip_norm: float | None = Field(default=None, gt=0)
     sigma_t: float | None = Field(default=None, ge=0)
     trust_weight: float | None = Field(default=None, gt=0, le=1)
@@ -197,7 +197,7 @@ class RoundKeySubmit(BaseModel):
 
 
 class RoundKeysResponse(BaseModel):
-    """Gateway returns peer public keys for a SecAgg+ round once key exchange is ready."""
+    """Gateway returns peer public keys for a SecAgg round once key exchange is ready."""
 
     run_id: str
     round_id: int = Field(ge=1)
