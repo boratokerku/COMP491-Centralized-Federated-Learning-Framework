@@ -10,20 +10,27 @@
 #
 # Usage (from repository root):
 #   CFL_WEB_USERS='admin:$2b$12$...' deploy/scripts/vm_deploy_server.sh root@203.0.113.7
+#   CFL_WEB_USERS='admin:$2b$12$...' deploy/scripts/vm_deploy_server.sh ubuntu@203.0.113.7 \
+#     --web-domain centralizedfl.com --gateway-domain fl.centralizedfl.com \
+#     --www-domain www.centralizedfl.com --server-image ghcr.io/boratokerku/cfl-server:0.2.0
 #
 # Options:
-#   --public-ip <ip>       Public IPv4 if different from the SSH host (default: host part of target)
-#   --server-image <ref>   Prebuilt server image (e.g. ghcr.io/boratokerku/cfl-server:0.1.0)
-#                          If omitted, Docker builds backend/ on the server VM.
-#   --branch <name>        Git branch to checkout on the server VM (default: main)
-#   --force-env            Overwrite existing ~/cfl/deploy/.env on the server VM
+#   -i, --ssh-key <path>     SSH private key file (or set CFL_SSH_KEY)
+#   --public-ip <ip>         Public IPv4 if different from the SSH host (default: host part of target)
+#   --web-domain <host>      Custom domain for website & Grafana (default: <dashed-ip>.sslip.io)
+#   --gateway-domain <host>  Custom domain for client gateway (default: fl.<dashed-ip>.sslip.io)
+#   --www-domain <host>      Optional www domain redirected to --web-domain (e.g. www.centralizedfl.com)
+#   --server-image <ref>     Prebuilt server image (e.g. ghcr.io/boratokerku/cfl-server:0.2.0)
+#                            If omitted, Docker builds backend/ on the server VM.
+#   --branch <name>          Git branch to checkout on the server VM (default: main)
+#   --force-env              Overwrite existing ~/cfl/deploy/.env on the server VM
 set -euo pipefail
 
 REPO_URL="${CFL_REPO_URL:-https://github.com/boratokerku/COMP491-Centralized-Federated-Learning-Framework.git}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 usage() {
-  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 if [[ $# -eq 0 || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -35,13 +42,21 @@ TARGET="$1"
 shift
 
 PUBLIC_IP="${TARGET#*@}"
+SSH_KEY="${CFL_SSH_KEY:-}"
+WEB_DOMAIN=""
+GATEWAY_DOMAIN=""
+WWW_DOMAIN=""
 SERVER_IMAGE=""
 BRANCH="main"
 FORCE_ENV=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    -i|--ssh-key) SSH_KEY="$2"; shift 2 ;;
     --public-ip) PUBLIC_IP="$2"; shift 2 ;;
+    --web-domain) WEB_DOMAIN="$2"; shift 2 ;;
+    --gateway-domain) GATEWAY_DOMAIN="$2"; shift 2 ;;
+    --www-domain) WWW_DOMAIN="$2"; shift 2 ;;
     --server-image) SERVER_IMAGE="$2"; shift 2 ;;
     --branch) BRANCH="$2"; shift 2 ;;
     --force-env) FORCE_ENV=true; shift ;;
@@ -49,6 +64,11 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
+
+SSH_OPTS=(-o StrictHostKeyChecking=accept-new)
+if [[ -n "$SSH_KEY" ]]; then
+  SSH_OPTS+=(-i "$SSH_KEY")
+fi
 
 TABULAR_TEST="$REPO_ROOT/data/tabular/partitions/bank_marketing/test.csv"
 TEXT_TEST="$REPO_ROOT/data/text/partitions/sms_spam/test.csv"
@@ -60,12 +80,15 @@ if [[ ! -f "$TABULAR_TEST" && ! -f "$TEXT_TEST" ]]; then
 fi
 
 DASHED_IP="${PUBLIC_IP//./-}"
-GATEWAY_DOMAIN="fl.${DASHED_IP}.sslip.io"
-WEB_DOMAIN="${DASHED_IP}.sslip.io"
+GATEWAY_DOMAIN="${GATEWAY_DOMAIN:-fl.${DASHED_IP}.sslip.io}"
+WEB_DOMAIN="${WEB_DOMAIN:-${DASHED_IP}.sslip.io}"
 
 echo "==> Target VM:       $TARGET"
 echo "==> Gateway domain:  https://$GATEWAY_DOMAIN"
 echo "==> Web & Grafana:   https://$WEB_DOMAIN"
+if [[ -n "$WWW_DOMAIN" ]]; then
+  echo "==> WWW redirect:    https://$WWW_DOMAIN -> https://$WEB_DOMAIN"
+fi
 if [[ -n "$SERVER_IMAGE" ]]; then
   echo "==> Server image:    $SERVER_IMAGE (pull)"
 else
@@ -74,7 +97,7 @@ fi
 
 echo ""
 echo "==> [1/5] Syncing repository into ~/cfl on $TARGET ..."
-ssh -o StrictHostKeyChecking=accept-new "$TARGET" bash -s -- "$REPO_URL" "$BRANCH" <<'EOF'
+ssh "${SSH_OPTS[@]}" "$TARGET" bash -s -- "$REPO_URL" "$BRANCH" <<'EOF'
 set -euo pipefail
 REPO_URL="$1"
 BRANCH="$2"
@@ -91,16 +114,16 @@ EOF
 
 echo "==> [2/5] Copying ONLY held-out test.csv files (no client partitions) ..."
 if [[ -f "$TABULAR_TEST" ]]; then
-  scp -q "$TABULAR_TEST" "$TARGET:cfl/data/tabular/partitions/bank_marketing/test.csv"
+  scp "${SSH_OPTS[@]}" -q "$TABULAR_TEST" "$TARGET:cfl/data/tabular/partitions/bank_marketing/test.csv"
   echo "    copied bank_marketing/test.csv"
 fi
 if [[ -f "$TEXT_TEST" ]]; then
-  scp -q "$TEXT_TEST" "$TARGET:cfl/data/text/partitions/sms_spam/test.csv"
+  scp "${SSH_OPTS[@]}" -q "$TEXT_TEST" "$TARGET:cfl/data/text/partitions/sms_spam/test.csv"
   echo "    copied sms_spam/test.csv"
 fi
 
 echo "==> [3/5] Configuring ~/cfl/deploy/.env ..."
-REMOTE_HAS_ENV="$(ssh "$TARGET" '[ -f "$HOME/cfl/deploy/.env" ] && echo yes || echo no')"
+REMOTE_HAS_ENV="$(ssh "${SSH_OPTS[@]}" "$TARGET" '[ -f "$HOME/cfl/deploy/.env" ] && echo yes || echo no')"
 
 if [[ "$REMOTE_HAS_ENV" == "yes" && "$FORCE_ENV" == "false" ]]; then
   echo "    ~/cfl/deploy/.env already exists (pass --force-env to regenerate)."
@@ -117,7 +140,7 @@ else
     echo "    stay disabled until you add CFL_WEB_USERS='admin:<bcrypt-hash>' to ~/cfl/deploy/.env."
   fi
 
-  ssh "$TARGET" 'umask 077 && cat > "$HOME/cfl/deploy/.env"' <<EOF
+  ssh "${SSH_OPTS[@]}" "$TARGET" 'umask 077 && cat > "$HOME/cfl/deploy/.env"' <<EOF
 # Generated by deploy/scripts/vm_deploy_server.sh
 POSTGRES_USER=cfl
 POSTGRES_PASSWORD=${PG_PW}
@@ -129,6 +152,7 @@ CFL_WEB_USERS='${WEB_USERS}'
 
 CFL_GATEWAY_DOMAIN=${GATEWAY_DOMAIN}
 CFL_WEB_DOMAIN=${WEB_DOMAIN}
+CFL_WEB_WWW_DOMAIN=${WWW_DOMAIN}
 CFL_HTTP_PORT=80
 CFL_HTTPS_PORT=443
 CFL_POSTGRES_PORT=5432
@@ -144,7 +168,7 @@ EOF
 fi
 
 echo "==> [4/5] Starting server stack (--profile web) ..."
-ssh "$TARGET" bash -s -- "$SERVER_IMAGE" <<'EOF'
+ssh "${SSH_OPTS[@]}" "$TARGET" bash -s -- "$SERVER_IMAGE" <<'EOF'
 set -euo pipefail
 SERVER_IMAGE="$1"
 DOCKER="docker"

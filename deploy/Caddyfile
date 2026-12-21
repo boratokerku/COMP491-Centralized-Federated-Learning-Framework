@@ -1,6 +1,7 @@
 # Two hostnames on the VM's public IP (planning/interfaces.md, section 6):
-#   CFL_GATEWAY_DOMAIN  client API (gateway), e.g. fl.203-0-113-7.sslip.io
-#   CFL_WEB_DOMAIN      website and Grafana, e.g. 203-0-113-7.sslip.io
+#   CFL_GATEWAY_DOMAIN  client API (gateway), e.g. fl.centralizedfl.com or fl.203-0-113-7.sslip.io
+#   CFL_WEB_DOMAIN      website and Grafana, e.g. centralizedfl.com or 203-0-113-7.sslip.io
+#   CFL_WEB_WWW_DOMAIN  optional www alias redirected to CFL_WEB_DOMAIN (defaults to www.localhost)
 # Plain HTTP is only redirected to HTTPS; nothing is served over it.
 
 {$CFL_GATEWAY_DOMAIN} {
@@ -8,6 +9,10 @@
 		max_size 64MB
 	}
 	reverse_proxy gateway:8000
+}
+
+{$CFL_WEB_WWW_DOMAIN} {
+	redir https://{$CFL_WEB_DOMAIN}{uri} permanent
 }
 
 {$CFL_WEB_DOMAIN} {

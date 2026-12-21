@@ -12,7 +12,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  deploy/scripts/vm_bootstrap.sh <user@host> [<user@host> ...]
+  deploy/scripts/vm_bootstrap.sh [-i <ssh-key>] <user@host> [<user@host> ...]
   deploy/scripts/vm_bootstrap.sh --local
 
 Installs Docker Engine, Docker Compose v2, git and curl on Ubuntu 22.04/24.04 VMs.
@@ -22,6 +22,24 @@ EOF
 if [[ $# -eq 0 || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   usage
   exit 0
+fi
+
+SSH_KEY="${CFL_SSH_KEY:-}"
+TARGETS=()
+LOCAL_MODE=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -i|--ssh-key) SSH_KEY="$2"; shift 2 ;;
+    --local) LOCAL_MODE=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) TARGETS+=("$1"); shift ;;
+  esac
+done
+
+SSH_OPTS=(-o StrictHostKeyChecking=accept-new)
+if [[ -n "$SSH_KEY" ]]; then
+  SSH_OPTS+=(-i "$SSH_KEY")
 fi
 
 BOOTSTRAP_CMD='
@@ -48,14 +66,14 @@ fi
 echo "OK on $(hostname) ($(hostname -I | awk "{print \$1}")): $($SUDO docker --version) | $($SUDO docker compose version)"
 '
 
-if [[ "$1" == "--local" ]]; then
+if [[ "$LOCAL_MODE" == "true" ]]; then
   bash -c "$BOOTSTRAP_CMD"
   exit 0
 fi
 
-for target in "$@"; do
+for target in "${TARGETS[@]}"; do
   echo "==> Bootstrapping $target ..."
-  ssh -o StrictHostKeyChecking=accept-new "$target" "bash -s" <<< "$BOOTSTRAP_CMD"
+  ssh "${SSH_OPTS[@]}" "$target" "bash -s" <<< "$BOOTSTRAP_CMD"
 done
 
 echo ""

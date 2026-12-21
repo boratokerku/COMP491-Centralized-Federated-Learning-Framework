@@ -140,6 +140,7 @@ services:
     environment:
       CFL_GATEWAY_DOMAIN: ${CFL_GATEWAY_DOMAIN:-fl.localhost}
       CFL_WEB_DOMAIN: ${CFL_WEB_DOMAIN:-localhost}
+      CFL_WEB_WWW_DOMAIN: ${CFL_WEB_WWW_DOMAIN:-www.localhost}
     ports:
       - "${CFL_HTTP_PORT:-80}:80"
       - "${CFL_HTTPS_PORT:-443}:443"
