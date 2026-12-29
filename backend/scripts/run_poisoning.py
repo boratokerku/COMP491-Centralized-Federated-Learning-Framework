@@ -69,9 +69,10 @@ def main() -> int:
     parser.add_argument(
         "--strategies",
         nargs="+",
-        choices=["fedavg", "fedadam", "fednova", "fedmedian"],
+        choices=["fedavg", "fedprox", "fedadam", "fednova", "fedmedian"],
         default=["fedavg", "fedadam", "fednova", "fedmedian"],
     )
+    parser.add_argument("--mu", type=float, default=0.01, help="FedProx mu")
     parser.add_argument("--server-lr", type=float, default=0.03, help="FedAdam server_lr")
     parser.add_argument(
         "--fednova-norm",
@@ -95,7 +96,7 @@ def main() -> int:
         runs: dict[str, list[dict]] = defaultdict(list)
         for seed in args.seeds:
             for name in args.strategies:
-                strategy = {"name": name, "mu": None}
+                strategy = {"name": name, "mu": args.mu if name == "fedprox" else None}
                 if name == "fedadam":
                     strategy["server_lr"] = args.server_lr
                 if name == "fednova" and args.fednova_norm is not None:
@@ -117,6 +118,7 @@ def main() -> int:
             "seeds": args.seeds,
             "rounds": args.rounds,
             "strategies": args.strategies,
+            "mu": args.mu,
             "server_lr": args.server_lr,
             "fednova_norm": args.fednova_norm,
             "scales": args.scales,
